@@ -115,11 +115,12 @@ def behavior_legend(config: Config) -> list[dict]:
     info = {
         "Gục xuống bàn": (
             f"Đầu thấp hoặc lệch sang vai và thân nghiêng, giữ ≥ {bh.desk_sleep_duration:g} giây. "
-            "Không kết luận học sinh đang ngủ. Không báo khi đang viết bài."
+            "Không kết luận học sinh đang ngủ. Tư thế gục (đầu + thân) được ưu tiên hơn nhãn viết bài."
         ),
         "Cúi đầu lâu": (
             f"Cúi đầu ≥ {bh.head_down_duration:g} giây so với tư thế nền của chính em đó. "
-            "Nếu vừa bắt được viết bài, chỉ tính những giây nhìn thấy tay không còn viết; "
+            "Không tích khi cổ tay còn ở vùng bàn (nghi đang viết / dừng bút). "
+            "Nếu vừa bắt được viết bài, chỉ tính những giây nhìn thấy tay đã rời bàn; "
             "mất tay hoặc mất tư thế chưa phải chứng minh."
         ),
         "Không xác định": (
@@ -131,8 +132,9 @@ def behavior_legend(config: Config) -> list[dict]:
         "Viết bài": (
             "Cúi đầu, cổ tay ở khu vực bàn và tay đang chuyển động. "
             "Học sinh ngồi gần camera được nới vùng tay vì góc nhìn làm tay xòe rộng và thấp hơn vai. "
-            "Đã bắt được thì giữ nhãn viết bài. Chỉ đổi sang cúi đầu lâu khi có đủ giây "
-            "nhìn thấy đầu vẫn cúi và tay không còn viết."
+            "Không gán viết bài khi đã đủ dấu hiệu gục xuống bàn (đầu thấp/lệch và thân nghiêng). "
+            "Đã bắt được thì giữ nhãn viết khi tay còn trên bàn (kể cả lúc dừng bút). "
+            "Chỉ đổi sang cúi đầu lâu khi đầu vẫn cúi và nhìn thấy tay đã rời vùng bàn đủ lâu."
         ),
         "Quay đầu": (
             f"Lệch > {bh.head_rotation_threshold:g}° so với hướng nhìn thường ngày của chính em đó, "
@@ -597,15 +599,27 @@ def detect_behaviors(keypoints, config: Config,
     tol_timer = state_tracker.timer
     reasons: list[str] = []
     head_down = state_tracker.head_down(student_id, kpts, bh, signals.get("pitch"))
-    # Nhịp tay đo trên điểm đã làm mượt. Cổ tay độ tin cậy thấp chỉ gia hạn khi đã bắt được.
-    fresh_writing = bh.is_on("Viết bài") and state_tracker.writing(
-        student_id, kpts, bh, head_down is True)
-    soft_writing = bool(state_tracker.writing_soft.get(student_id))
     hands = _writing_hands(kpts, bh)
+    # Gục = đầu xấu + thân nghiêng. Ưu tiên hơn viết bài: tay nằm trên bàn khi gục
+    # dễ bị nhiễu keypoint thành "nhịp viết" giả → trước đây khóa nhãn Viết và chặn Gục.
     raw_desk = desk_evidence(kpts, bh) is True if bh.is_on("Gục xuống bàn") else False
+    if raw_desk and state_tracker.writing_latched.get(student_id):
+        state_tracker._drop_writing(student_id, reset_bow=True)
+
+    # Nhịp tay đo trên điểm đã làm mượt. Cổ tay độ tin cậy thấp chỉ gia hạn khi đã bắt được.
+    # Không bắt / không gia hạn viết khi đã đủ dấu hiệu gục.
+    fresh_writing = (
+        bh.is_on("Viết bài")
+        and not raw_desk
+        and state_tracker.writing(student_id, kpts, bh, head_down is True)
+    )
+    soft_writing = (not raw_desk) and bool(state_tracker.writing_soft.get(student_id))
     latched = bool(state_tracker.writing_latched.get(student_id))
-    # Đã bắt viết bài thì nhịp tay yếu hơn vẫn là đang viết, và xóa đồng hồ cúi đầu.
-    caught = fresh_writing or (latched and soft_writing)
+    # Tay còn trên bàn + đầu cúi: đang viết hoặc dừng bút — không dùng để chứng minh cúi lâu.
+    hands_on_desk = hands == "zone"
+    # Đã bắt viết: nhịp tay yếu hoặc tay vẫn trên bàn → giữ viết, xóa đồng hồ cúi đầu.
+    keep_writing = latched and (soft_writing or (head_down is True and hands_on_desk))
+    caught = (not raw_desk) and (fresh_writing or keep_writing)
     if caught:
         state_tracker.writing_latched[student_id] = True
         state_tracker.writing_gap[student_id] = 0.0
@@ -618,23 +632,33 @@ def detect_behaviors(keypoints, config: Config,
         latched = bool(state_tracker.writing_latched.get(student_id))
     elif latched:
         state_tracker.writing_gap[student_id] = 0.0
-    # Chưa từng viết: cúi đầu vẫn tích như trước. Đã viết: chỉ tích khi nhìn thấy tay
-    # không còn nhịp viết. Mất tay thì giữ nguyên đồng hồ, không coi là đã cúi đủ lâu.
-    proving_bow = head_down is True and not caught and not raw_desk and (
-        not latched or hands != "unseen"
-    )
+    # Chỉ tích cúi đầu lâu khi tay nhìn thấy đã rời vùng bàn (hands == away).
+    # Tay trên bàn / mất tay: chưa chứng minh "chỉ cúi" — tránh đổi nhãn Viết → Cúi lâu lúc dừng bút.
+    if latched:
+        proving_bow = (
+            head_down is True and not caught and not raw_desk and hands == "away"
+        )
+    else:
+        proving_bow = (
+            head_down is True and not caught and not raw_desk and not hands_on_desk
+        )
+    if hands_on_desk and not raw_desk:
+        bow = state_tracker._timers[(student_id, "Cúi đầu lâu")]
+        bow.on = 0.0
+        bow.miss = 0.0
     if bh.is_on("Cúi đầu lâu") and not (latched and not proving_bow):
         held_bow = tol_timer(student_id, "Cúi đầu lâu", proving_bow, dt, bh)
     else:
         held_bow = state_tracker._timers[(student_id, "Cúi đầu lâu")].on if latched else 0.0
     writing = False
-    if bh.is_on("Viết bài") and (caught or latched):
+    if bh.is_on("Viết bài") and not raw_desk and (caught or latched):
         if caught or held_bow < bh.head_down_duration:
             writing = True
         else:
             state_tracker._drop_writing(student_id, reset_bow=False)
             latched = False
-    desk = raw_desk and not writing
+    # Gục đủ dấu hiệu tư thế → luôn báo gục; không bị nhãn viết khóa lại.
+    desk = raw_desk
     turn = state_tracker.turn_angle(
         student_id, head_yaw(kpts, signals, bh.kp_min_conf), bh, head_down is True)
 
@@ -642,7 +666,7 @@ def detect_behaviors(keypoints, config: Config,
         reasons.append("Viết bài")
 
     if bh.is_on("Cúi đầu lâu"):
-        active = proving_bow and not writing
+        active = proving_bow and not writing and not desk
         _emit(reasons, active, held_bow, bh.head_down_duration, f"Cúi đầu lâu ({held_bow:.1f}s)")
 
     if bh.is_on("Gục xuống bàn"):

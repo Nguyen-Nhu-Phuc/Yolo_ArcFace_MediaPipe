@@ -5,9 +5,9 @@
   "dataset": "/Users/nhuphuc/Projects/Yolo_ArcFace_MediaPipe/2.Data/classroom-faces-lop07",
   "num_students": 33,
   "embedding_dim": 512,
-  "match_threshold": 0.28,
+  "match_threshold": 0.45,
   "min_margin": 0.012,
-  "lock_sim": 0.38,
+  "lock_sim": 0.53,
   "offdiag_sim_mean": 0.16813834011554718,
   "offdiag_sim_max": 0.44972217082977295,
   "students": [
@@ -805,5 +805,8 @@
     }
   ],
   "elapsed_sec": 15.3,
-  "gallery_source": "2.Data/classroom-faces-lop07/arcface_gallery.npz"
+  "gallery_source": "2.Data/classroom-faces-lop07/arcface_gallery.npz",
+  "min_compat_pct": 45.0,
+  "hard_lock_pct": 55.0,
+  "hard_lock_margin_pct": 10.0
 }

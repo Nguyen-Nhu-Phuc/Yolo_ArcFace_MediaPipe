@@ -9,6 +9,9 @@ from pathlib import Path
 _ENV_LOADED = False
 _client = None
 _lock = threading.Lock()
+# True khi URI có nhưng kết nối/TLS thất bại → app chạy local, không crash lúc khởi động
+_mongo_failed = False
+_mongo_fail_msg = ""
 
 
 def load_env() -> None:
@@ -28,13 +31,31 @@ def load_env() -> None:
 
 
 def enabled() -> bool:
+    """Có MONGODB_URI trong .env (chưa chắc đã kết nối được)."""
     load_env()
     return bool((os.environ.get("MONGODB_URI") or "").strip())
+
+
+def available() -> bool:
+    """URI có và lần kết nối gần nhất thành công."""
+    if not enabled() or _mongo_failed:
+        return False
+    return get_db() is not None
 
 
 def database_name() -> str:
     load_env()
     return (os.environ.get("MONGODB_DB") or "luanvan").strip() or "luanvan"
+
+
+def _ca_file() -> str | None:
+    """Gói chứng chỉ gốc (certifi) — tránh CERTIFICATE_VERIFY_FAILED trên macOS."""
+    try:
+        import certifi
+
+        return certifi.where()
+    except Exception:
+        return None
 
 
 def _patch_tls_for_libressl(client) -> None:
@@ -62,31 +83,60 @@ def _patch_tls_for_libressl(client) -> None:
     ctx._luanvan_tls_patched = True
 
 
+def _mark_failed(exc: BaseException) -> None:
+    global _client, _mongo_failed, _mongo_fail_msg
+    _mongo_failed = True
+    _mongo_fail_msg = str(exc).split("\n", 1)[0][:200]
+    if _client is not None:
+        try:
+            _client.close()
+        except Exception:
+            pass
+    _client = None
+    print(
+        f"[MongoDB] Không kết nối được — chạy chế độ local. "
+        f"({_mongo_fail_msg})"
+    )
+
+
 def get_db():
-    """Database Atlas, hoặc None khi chưa có MONGODB_URI."""
-    global _client
-    if not enabled():
+    """Database Atlas, hoặc None khi chưa có URI / kết nối thất bại."""
+    global _client, _mongo_failed
+    if not enabled() or _mongo_failed:
         return None
     with _lock:
+        if _mongo_failed:
+            return None
         if _client is None:
             from pymongo import MongoClient
 
             uri = os.environ["MONGODB_URI"].strip()
-            _client = MongoClient(
-                uri,
+            kwargs = dict(
                 serverSelectionTimeoutMS=8000,
                 connectTimeoutMS=10000,
                 socketTimeoutMS=20000,
                 maxPoolSize=20,
                 tz_aware=True,
             )
-            _patch_tls_for_libressl(_client)
+            ca = _ca_file()
+            if ca:
+                kwargs["tlsCAFile"] = ca
+            try:
+                _client = MongoClient(uri, **kwargs)
+                _patch_tls_for_libressl(_client)
+                # Kiểm tra sớm để tránh crash sâu trong CameraRegistry / load_config
+                _client.admin.command("ping")
+            except Exception as exc:  # noqa: BLE001
+                _mark_failed(exc)
+                return None
         return _client[database_name()]
 
 
 def ping() -> str:
     db = get_db()
     if db is None:
+        if _mongo_failed:
+            raise RuntimeError(f"MongoDB lỗi: {_mongo_fail_msg or 'không kết nối được'}")
         raise RuntimeError("Chưa có MONGODB_URI trong file .env")
     db.command("ping")
     return database_name()

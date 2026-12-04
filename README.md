@@ -39,7 +39,9 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Trên máy khác (nhận dự án bằng tệp zip, cần Python 3.12): nhấp đúp `cai_dat.bat` một lần, sau đó `chay.bat` mỗi lần dùng.
+Trên máy khác (nhận dự án bằng tệp zip):
+- **Windows** (Python 3.12): nhấp đúp `cai_dat.bat` một lần, sau đó `chay.bat` mỗi lần dùng.
+- **macOS** (Python 3.10–3.12, khuyến nghị 3.12): xem `HUONG_DAN_CHAY_MAC.md` — chạy `./cai_dat.sh` một lần, sau đó `./chay.sh`.
 
 Mở http://127.0.0.1:5000, rồi:
 - bấm **Tải video lên** (tự phân tích ngay), hoặc

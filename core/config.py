@@ -48,8 +48,11 @@ class BehaviorConfig:
     writing_far_sw: float = 70.0
     writing_near_sw: float = 220.0
     writing_kp_min_conf: float = 0.35  # cổ tay trên bàn thường bị che, thấp hơn ngưỡng khớp chung
-    writing_min_speed: float = 0.05  # sw / giây — tay phải chuyển động, không chỉ nằm trên bàn
+    # 0.05 dễ nhiễu khi gục; quá cao thì viết tay chậm bị bỏ sót → nhầm thành cúi đầu lâu
+    writing_min_speed: float = 0.06  # sw / giây — tay phải chuyển động, không chỉ nằm trên bàn
     writing_move_window: float = 2.0  # nhịp tay trong cửa sổ này vẫn là đang bắt được viết bài
+
+
     hand_raise_duration: float = 1.0  # cổ tay + khuỷu + vai, giữ đủ lâu mới gắn nhãn
     head_rotation_threshold: float = 30.0
     head_rotation_duration: float = 2.0
@@ -264,7 +267,14 @@ def _behavior_disabled() -> list | None:
     from core.db import enabled, get_db
     if not enabled():
         return None
-    doc = get_db().settings.find_one({"_id": "behavior"})
+    try:
+        db = get_db()
+        if db is None:
+            return None
+        doc = db.settings.find_one({"_id": "behavior"})
+    except Exception as exc:  # noqa: BLE001
+        print(f"Không đọc cấu hình hành vi từ MongoDB: {exc}")
+        return None
     if doc is None:
         return None
     return list(doc.get("disabled") or [])
@@ -274,11 +284,17 @@ def _store_behavior_disabled(disabled: list) -> None:
     from core.db import enabled, get_db
     if not enabled():
         return
-    get_db().settings.replace_one(
-        {"_id": "behavior"},
-        {"_id": "behavior", "disabled": list(disabled)},
-        upsert=True,
-    )
+    try:
+        db = get_db()
+        if db is None:
+            return
+        db.settings.replace_one(
+            {"_id": "behavior"},
+            {"_id": "behavior", "disabled": list(disabled)},
+            upsert=True,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"Không lưu cấu hình hành vi lên MongoDB: {exc}")
 
 
 def save_behavior_settings(cfg: Config) -> None:

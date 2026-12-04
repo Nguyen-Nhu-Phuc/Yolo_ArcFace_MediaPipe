@@ -198,7 +198,16 @@ class CameraRegistry:
     def _load(self) -> None:
         from core.db import enabled, get_db
         if enabled():
-            doc = get_db().settings.find_one({"_id": "cameras"})
+            try:
+                db = get_db()
+                if db is None:
+                    self._load_file()
+                    return
+                doc = db.settings.find_one({"_id": "cameras"})
+            except Exception as exc:  # noqa: BLE001
+                print(f"Không đọc camera từ MongoDB, dùng file local: {exc}")
+                self._load_file()
+                return
             if doc is None:
                 self._load_file()
                 self._save()
@@ -236,12 +245,17 @@ class CameraRegistry:
         from core.db import enabled, get_db
         payload = list(self._items.values())
         if enabled():
-            get_db().settings.replace_one(
-                {"_id": "cameras"},
-                {"_id": "cameras", "cameras": payload},
-                upsert=True,
-            )
-            return
+            try:
+                db = get_db()
+                if db is not None:
+                    db.settings.replace_one(
+                        {"_id": "cameras"},
+                        {"_id": "cameras", "cameras": payload},
+                        upsert=True,
+                    )
+                    return
+            except Exception as exc:  # noqa: BLE001
+                print(f"Không lưu camera lên MongoDB, ghi file local: {exc}")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps({"cameras": payload}, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -140,8 +140,11 @@ def _roster_path() -> Path:
 def _read_students_csv() -> list[dict]:
     from core.db import enabled
     if enabled():
-        from core.mongo_roster import roster_rows
-        return roster_rows()
+        try:
+            from core.mongo_roster import roster_rows
+            return roster_rows()
+        except Exception as exc:  # noqa: BLE001
+            print(f"Không đọc danh sách HS từ MongoDB, dùng CSV local: {exc}")
     path = _roster_path()
     if not path.exists():
         return []
@@ -326,12 +329,16 @@ class FaceRecognizer:
         raw = None
         source = ""
         if enabled():
-            from core.gallery_store import load_bytes, rebuild_from_roster
-            from core.mongo_roster import ensure_ready
+            try:
+                from core.gallery_store import load_bytes, rebuild_from_roster
+                from core.mongo_roster import ensure_ready
 
-            ensure_ready()
-            raw = rebuild_from_roster() if force_rebuild else load_bytes()
-            source = "MongoDB Atlas"
+                ensure_ready()
+                raw = rebuild_from_roster() if force_rebuild else load_bytes()
+                source = "MongoDB Atlas"
+            except Exception as exc:  # noqa: BLE001
+                print(f"Gallery MongoDB lỗi, dùng file local: {exc}")
+                raw = None
         _load_thresholds_from_meta()
         if raw is not None:
             data = np.load(io.BytesIO(raw), allow_pickle=True)

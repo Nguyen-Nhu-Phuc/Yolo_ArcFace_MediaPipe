@@ -27,6 +27,8 @@ def load_bytes() -> bytes | None:
     if not enabled():
         return None
     db = get_db()
+    if db is None:
+        return None
     doc = db.gallery.find_one({"_id": "current"}, {"npz": 1})
     if doc and doc.get("npz"):
         return bytes(doc["npz"])
