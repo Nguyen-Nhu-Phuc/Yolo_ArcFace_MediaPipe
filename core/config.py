@@ -14,7 +14,7 @@ POSE_WEIGHTS = BASE_DIR / "models" / "yolo11n-pose.pt"
 # Bật/tắt hành vi từ giao diện được lưu ở đây (giữ qua các lần chạy)
 BEHAVIOR_SETTINGS = DATA_DIR / "behavior_settings.json"
 # Quy tắc ERNU khóa trước kiểm thử cuối (có thể ghi đè bằng ERNU_RULES_PATH)
-DEFAULT_ERNU_RULES = BASE_DIR / "evidence" / "config" / "ernu_rules_v1.json"
+DEFAULT_ERNU_RULES = BASE_DIR / "config" / "ernu_rules_v1.json"
 
 
 @dataclass

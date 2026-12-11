@@ -1,24 +1,50 @@
-static/uploads/
-static/outputs/
-reports/
-demo/
-behavior_settings.json
-data/cameras.json
-yolo*.pt
-models/yolo*.pt
-logs/
+# Python và môi trường phát triển
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
-.DS_Store
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
-# Dữ liệu thử / dataset (ảnh khuôn mặt — không đẩy lên GitHub)
-frames_lop_hoc (1)/
+# Hệ điều hành và trình soạn thảo
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Biến môi trường và thông tin kết nối
+.env
+.env.*
+!.env.example
+
+# Tệp sinh ra khi chạy ứng dụng hoặc huấn luyện
+/logs/
+/reports/
+/runs/
+/static/uploads/
+/static/outputs/
+/demo/
+/_probe_home.html
+behavior_settings.json
+/data/cameras.json
+
+# Dữ liệu lớp, ảnh đăng ký và embedding khuôn mặt
+/frames_lop_hoc (1)/
+/data/frame toan canh lop/
+/data/classroom-faces-lop07/
 classroom-faces/
-2_dataset_arcface/
-2_dataset_arcface.zip
 *_dataset_arcface/
 *_dataset_arcface.zip
-_probe_home.html
-.env
+/models/arcface_*/gallery.npz
+
+# Trọng số tải về và checkpoint huấn luyện
+/yolo*.pt
+/models/yolo*.pt
+/models/yolo12_classroom/weights/
+
+# Bản đóng gói cục bộ
+/LuanVan-chay.zip

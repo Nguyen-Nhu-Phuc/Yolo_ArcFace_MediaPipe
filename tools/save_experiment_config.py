@@ -84,9 +84,7 @@ def build_report() -> dict:
         },
         "ernu": {
             **{k: v for k, v in asdict(cfg.ernu).items()},
-            "rules_file": str(
-                ROOT / "evidence" / "config" / "ernu_rules_v1.json"
-            ),
+            "rules_file": cfg.ernu.rules_path,
             "note": (
                 "E/R/N/U theo cửa sổ 10s + A1–A5; BEEI chỉ số phụ; "
                 "không dùng pred làm GT của chính hệ thống."

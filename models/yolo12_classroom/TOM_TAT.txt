@@ -17,4 +17,4 @@ Chỉ số tại epoch tốt nhất (results.csv):
   valid: {'precision': 0.9692169355635062, 'recall': 0.968503937007874, 'mAP50': 0.9929131034912532, 'mAP50_95': 0.7585783701092688}
   test: {'precision': 0.9686792595783146, 'recall': 0.9665216767169086, 'mAP50': 0.9829334044837407, 'mAP50_95': 0.7606541279775311}
 
-File dùng cho báo cáo: weights/best.pt, args.yaml, results.csv, plots/, tom_tat.json
+File dùng cho báo cáo: best.pt, args.yaml, results.csv, plots/, tom_tat.json

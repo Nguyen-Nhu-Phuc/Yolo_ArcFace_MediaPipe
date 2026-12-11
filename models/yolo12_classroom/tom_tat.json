@@ -50,7 +50,7 @@
     }
   },
   "weights": {
-    "best": "weights/best.pt",
+    "best": "best.pt",
     "last": "weights/last.pt"
   },
   "exported_at_utc": "2026-11-05T14:04:05.962123+00:00"

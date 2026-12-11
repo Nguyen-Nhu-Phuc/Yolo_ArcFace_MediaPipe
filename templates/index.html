@@ -1,1234 +1,1104 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Theo dõi lớp học — YOLOv12 + ArcFace</title>
-<style>
-:root {
-  --bg: #0b1120;
-  --surface: #121a2b;
-  --surface-2: #182236;
-  --surface-3: #22304a;
-  --border: #25324a;
-  --text: #e6ebf3;
-  --muted: #8a96ad;
-  --faint: #5b6780;
-  --accent: #3b82f6;
-  --accent-2: #60a5fa;
-  --ok: #22c55e;
-  --ok-text: #4ade80;
-  --ok-soft: rgba(34, 197, 94, .14);
-  --bad: #ef4444;
-  --bad-text: #f87171;
-  --bad-soft: rgba(239, 68, 68, .14);
-  --warn: #f59e0b;
-  --warn-text: #fbbf24;
-  --warn-soft: rgba(245, 158, 11, .14);
-  --info: #38bdf8;
-  --radius: 12px;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; }
-body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 13px; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
-button, input, select { font: inherit; }
-svg { flex-shrink: 0; }
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #2a3752; border-radius: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Classroom AI · Giám sát & Quản lý Lớp học</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #10b981;
+      --success-soft: #ecfdf5;
+      --warning: #f59e0b;
+      --warning-soft: #fffbeb;
+      --danger: #ef4444;
+      --danger-soft: #fef2f2;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+    }
 
-/* ---------- Thanh trên ---------- */
-.header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; flex-shrink: 0; }
-.brand { display: flex; align-items: center; gap: 10px; }
-.brand-logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #3b82f6, #22c55e); display: grid; place-items: center; }
-.brand-logo svg { width: 20px; height: 20px; }
-.brand h1 { font-size: 15px; font-weight: 700; white-space: nowrap; }
-.brand small { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; }
-.source-bar { display: flex; align-items: center; gap: 6px; padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; flex: 1 1 560px; min-width: 0; max-width: 980px; }
-.source-bar select, .source-bar input { height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 7px; background: var(--surface-2); color: var(--text); outline: none; }
-.source-bar select { min-width: 120px; max-width: 200px; cursor: pointer; }
-.source-bar input { flex: 1; min-width: 120px; }
-.source-bar select:focus, .source-bar input:focus { border-color: var(--accent); }
-.btn { height: 32px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; font-weight: 600; color: #fff; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; transition: background .15s, opacity .15s; }
-.btn svg { width: 15px; height: 15px; }
-.btn:disabled { opacity: .45; cursor: not-allowed; }
-.btn-icon { width: 32px; padding: 0; justify-content: center; }
-.btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
-.btn-ghost:hover:not(:disabled) { background: var(--surface-3); }
-.btn-connect { background: #16a34a; }
-.btn-connect:hover:not(:disabled) { background: #15803d; }
-.btn-stop { background: #dc2626; }
-.btn-stop:hover:not(:disabled) { background: #b91c1c; }
-.btn-cut { background: #d97706; }
-.btn-cut:hover:not(:disabled) { background: #b45309; }
-.btn-start { background: #15803d; }
-.btn-start:hover:not(:disabled) { background: #166534; }
-.status.waiting { background: var(--warn-soft); color: var(--warn-text); }
-.btn-upload { background: var(--accent); }
-.btn-upload:hover:not(:disabled) { background: #2563eb; }
-.btn-excel { background: #0f766e; }
-.btn-excel:hover:not(:disabled) { background: #115e59; }
-.header-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.upload-progress { width: 90px; height: 6px; display: none; accent-color: var(--accent); }
-.status { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.status.connected { background: var(--ok-soft); color: var(--ok-text); }
-.status.connected::before { animation: pulse 1.6s infinite; }
-.status.disconnected { background: var(--bad-soft); color: var(--bad-text); }
-.status.loading { background: var(--warn-soft); color: var(--warn-text); }
-@keyframes pulse { 50% { opacity: .3; } }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
 
-/* ---------- Bố cục ---------- */
-.main { flex: 1; min-height: 0; display: flex; gap: 12px; padding: 12px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    /* Header & Navigation */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-soft);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 8px 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--text); background: rgba(255,255,255,0.6); }
+    .nav-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
 
-/* ---------- Video ---------- */
-.video-panel { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #000; border: 1px solid var(--border); border-radius: var(--radius); }
-.video-panel:fullscreen { border: 0; border-radius: 0; }
-.video-panel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.video-panel.fit-cover img { object-fit: cover; }
-.placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--faint); background: radial-gradient(circle at center, #111a2c 0%, #05080f 72%); }
-.placeholder svg { width: 56px; height: 56px; opacity: .55; }
-.placeholder > b { color: var(--muted); font-size: 15px; font-weight: 600; }
-.placeholder span b { color: var(--text); }
-.vp-tools { position: absolute; top: 12px; right: 12px; z-index: 3; display: flex; gap: 6px; opacity: .4; transition: opacity .2s; }
-.video-panel:hover .vp-tools { opacity: 1; }
-.vp-tools button { height: 30px; padding: 0 12px; font-size: 12px; font-weight: 600; border-radius: 8px; cursor: pointer; color: #fff; background: rgba(10, 14, 24, .72); border: 1px solid rgba(255, 255, 255, .16); backdrop-filter: blur(4px); }
-.vp-tools button:hover { background: rgba(59, 130, 246, .85); }
-.hud { position: absolute; top: 12px; left: 12px; z-index: 3; display: none; gap: 16px; padding: 8px 14px; border-radius: 10px; background: rgba(10, 14, 24, .75); font-size: 14px; pointer-events: none; }
-.hud b { color: var(--info); }
-.video-panel:fullscreen .hud { display: flex; }
-.legend-overlay { position: absolute; left: 12px; bottom: 12px; z-index: 3; display: none; max-width: 540px; padding: 10px 12px; border-radius: 10px; background: rgba(10, 14, 24, .88); border: 1px solid rgba(255, 255, 255, .14); }
-.legend-overlay.show { display: block; }
-.legend-overlay .ov-title { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-.legend-overlay .ov-grid { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; font-size: 12px; }
-.legend-overlay .off { opacity: .4; text-decoration: line-through; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .status-pill.connected { background: var(--success-soft); color: #047857; border-color: #a7f3d0; }
+    .status-pill.connected .status-dot { background: var(--success); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
+    .status-pill.waiting { background: var(--warning-soft); color: #b45309; border-color: #fde68a; }
+    .status-pill.waiting .status-dot { background: var(--warning); }
 
-/* ---------- Thanh bên ---------- */
-.sidebar { width: 384px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; flex-shrink: 0; }
-.kpi { position: relative; overflow: hidden; padding: 10px 12px 10px 14px; }
-.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--kpi, var(--accent)); }
-.kpi .label { font-size: 11px; font-weight: 600; color: var(--muted); }
-.kpi .value { font-size: 26px; font-weight: 700; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.meta-card { flex-shrink: 0; padding: 8px 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; }
-.meta-item .label { font-size: 11px; color: var(--faint); }
-.meta-item .value { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.panel-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 10px 10px 8px; padding: 3px; background: var(--bg); border-radius: 9px; flex-shrink: 0; }
-.tab-btn { flex: 1 1 auto; min-width: 64px; height: 30px; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
-.cam-grid { display: none; }
-.video-panel.has-cams .cam-grid { display: grid; position: absolute; inset: 0; z-index: 2; gap: 8px; padding: 8px; background: #000; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); grid-auto-rows: minmax(180px, 1fr); }
-.video-panel.has-cams.analyzing .cam-grid { inset: auto 0 0 0; height: 132px; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 210px; grid-auto-rows: 1fr; overflow-x: auto; background: rgba(0, 0, 0, .72); }
-.cam-tile { position: relative; min-height: 0; height: 100%; border-radius: 8px; overflow: hidden; background: #0a0e18; border: 1px solid transparent; cursor: pointer; }
-.cam-tile.active { border-color: var(--accent); }
-.cam-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
-.cam-tile .cam-cap { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 7px; background: rgba(10, 14, 24, .78); font-size: 11px; }
-.cam-tile .cam-cap b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dot { color: var(--muted); }
-.dot.online { color: var(--ok-text); }
-.dot.connecting, .dot.analyzing { color: var(--warn-text); }
-.dot.error { color: var(--bad-text); }
-.src-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-.src-form .row { display: flex; gap: 6px; }
-.src-form .row label { flex: 1; min-width: 0; }
-.src-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted); }
-.src-form input { height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); outline: none; font-weight: 400; }
-.src-form input:focus { border-color: var(--accent); }
-.src-row { display: flex; gap: 6px; align-items: center; padding: 8px; margin-bottom: 6px; background: var(--surface-2); border-radius: 10px; }
-.src-row .info { flex: 1; min-width: 0; }
-.src-row .name { font-weight: 600; }
-.src-row .sub { margin-top: 2px; font-size: 11px; color: var(--muted); line-height: 1.4; }
-.src-row button { height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-3); color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer; }
-.src-row button:hover { background: var(--accent); border-color: var(--accent); }
-.src-row button.danger:hover { background: var(--bad); border-color: var(--bad); }
-.tab-btn:hover { color: var(--text); }
-.tab-btn.active { background: var(--surface-3); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
-.tab-panel { display: none; flex: 1; min-height: 0; overflow-y: auto; padding: 2px 10px 12px; }
-.tab-panel.active { display: block; }
-.lg-section { margin: 14px 2px 8px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
-.lg-section:first-child { margin-top: 4px; }
-.empty { display: block; padding: 10px 2px; color: var(--faint); font-size: 12px; }
+    /* Main Container */
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
 
-/* ---------- Danh sách học sinh ---------- */
-.student-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; margin-bottom: 6px; background: var(--surface-2); border: 1px solid transparent; border-radius: 10px; transition: border-color .15s; }
-.student-row:hover { border-color: var(--border); }
-.id-badge { min-width: 50px; height: 30px; padding: 0 8px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
-.id-badge.focused, .id-badge.clear { background: var(--surface-3); color: var(--muted); }
-.id-badge.unfocused, .id-badge.review { background: var(--bad-soft); color: var(--bad-text); }
-.id-badge.activity { background: rgba(56, 189, 248, .16); color: var(--info); }
-.id-badge.posture { background: var(--warn-soft); color: var(--warn-text); }
-.id-badge.nopose, .id-badge.unknown { background: rgba(70, 160, 200, .16); color: #7dd3fc; }
-.student-row .info { flex: 1; min-width: 0; }
-.student-row .name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.student-row .reasons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-.tag { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 1.6; cursor: help; }
-.tag.neg, .tag.review { background: var(--bad-soft); color: #fca5a5; }
-.tag.pos, .tag.activity { background: rgba(56, 189, 248, .16); color: #7dd3fc; }
-.tag.posture { background: var(--warn-soft); color: var(--warn-text); }
-.tag.unknown { background: rgba(70, 160, 200, .16); color: #7dd3fc; }
-.tag.ok, .tag.clear { background: var(--surface-3); color: var(--muted); cursor: default; }
-.tag.lock { background: rgba(59, 130, 246, .2); color: #bfdbfe; margin-left: 4px; font-size: 10px; vertical-align: 1px; }
-.legend-inline { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 2px 10px; font-size: 11px; color: var(--muted); }
-.legend-inline i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+    /* Cards & Controls */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
 
-/* ---------- Tab Lớp học ---------- */
-.att-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.att-grid.groups { grid-template-columns: 1fr 1fr 1fr; margin-top: 8px; }
-.mini.review .value { color: var(--bad-text); }
-.mini { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
-.mini .label { font-size: 11px; font-weight: 600; color: var(--muted); }
-.mini .value { font-size: 22px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.mini.present .value { color: var(--ok-text); }
-.mini.absent .value { color: var(--bad-text); }
-.trend { background: var(--surface-2); border-radius: 10px; padding: 10px; }
-.trend svg { display: block; width: 100%; height: 70px; }
-.trend-axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; color: var(--faint); font-family: Consolas, monospace; }
-.focus-bar { height: 5px; margin-top: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.focus-bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .4s; }
-.att-meta { margin-top: 4px; font-size: 11px; color: var(--muted); }
-.on-frame { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); vertical-align: 1px; }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chip { padding: 3px 9px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11px; color: #cbd5e1; }
-.att-note { margin-top: 10px; font-size: 11px; color: var(--faint); line-height: 1.5; }
-.class-filter { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-.class-filter label { font-size: 12px; font-weight: 700; color: var(--text); white-space: nowrap; }
-.class-filter select { flex: 1; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0 10px; font-size: 13px; font-weight: 600; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      background: var(--surface-soft);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn:hover:not(:disabled) { background: #e2e8f0; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+    .btn-success:hover:not(:disabled) { background: #059669; }
+    .btn-warning { background: var(--warning); color: #fff; border-color: var(--warning); }
+    .btn-warning:hover:not(:disabled) { background: #d97706; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+    .btn-danger:hover:not(:disabled) { background: #fee2e2; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
 
-/* ---------- Tab Hành vi ---------- */
-.lg-actions { display: flex; gap: 6px; margin-bottom: 8px; }
-.lg-actions button { flex: 1; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
-.lg-actions button:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
-.lg-row { display: grid; grid-template-columns: minmax(108px, max-content) 1fr auto; gap: 8px; align-items: start; padding: 8px 10px; margin-bottom: 6px; background: var(--surface-2); border-radius: 10px; transition: opacity .15s; }
-.lg-row.off { opacity: .45; }
-.lg-row.off .lg-name { text-decoration: line-through; }
-.lg-row .tag { text-align: center; cursor: default; }
-.lg-row .lg-name { font-size: 12px; font-weight: 600; }
-.lg-row .lg-cond { margin-top: 2px; font-size: 11px; color: var(--muted); line-height: 1.4; }
-.switch { position: relative; width: 36px; height: 20px; margin-top: 1px; }
-.switch input { opacity: 0; width: 0; height: 0; }
-.switch span { position: absolute; inset: 0; border-radius: 10px; background: #475569; cursor: pointer; transition: background .15s; }
-.switch span::before { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
-.switch input:checked + span { background: var(--ok); }
-.switch input:checked + span::before { transform: translateX(16px); }
-.switch input:disabled + span { cursor: wait; }
-.lg-box { display: flex; gap: 8px; align-items: center; padding: 5px 4px; font-size: 12px; color: #cbd5e1; }
-.lg-box i { width: 14px; height: 14px; border: 3px solid; border-radius: 3px; flex-shrink: 0; }
+    input, select, textarea {
+      font-family: inherit;
+      font-size: 0.88rem;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 
-/* ---------- Tab Nhận diện ---------- */
-.th-row { padding: 10px 12px; margin-bottom: 8px; background: var(--surface-2); border-radius: 10px; }
-.th-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600; }
-.th-head b { font-size: 16px; color: var(--accent-2); font-variant-numeric: tabular-nums; }
-.th-row input[type=range] { width: 100%; margin: 8px 0 4px; accent-color: var(--accent); cursor: pointer; }
-.th-help { font-size: 11px; color: var(--muted); line-height: 1.45; }
-.th-stats { margin: 2px 2px 10px; font-size: 11px; color: var(--faint); line-height: 1.5; }
-.th-stats b { color: #cbd5e1; }
-.lg-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.lg-actions button:disabled { opacity: .45; cursor: not-allowed; }
-#thDirty { display: none; margin: 0 2px 8px; font-size: 11px; color: var(--warn-text); }
+    /* Live Monitor Layout */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .live-grid {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .live-grid { grid-template-columns: 1fr; }
+    }
 
-/* ---------- Nhật ký ---------- */
-#logPanel { background: var(--bg); border-radius: 8px; padding: 8px 10px; min-height: 100%; }
-.log-entry { padding: 2px 0; font-size: 11px; color: var(--muted); font-family: Consolas, monospace; word-break: break-all; }
+    .video-stage {
+      background: #0f172a;
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+    }
+    .video-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+    .video-stage.has-frame img { display: block; }
+    .video-placeholder {
+      color: #94a3b8;
+      text-align: center;
+      padding: 24px;
+    }
+    .video-stage.has-frame .video-placeholder { display: none; }
 
-@media (max-width: 1360px) {
-  .brand small { display: none; }
-  .sidebar { width: 350px; }
-  .kpi .value { font-size: 22px; }
-}
-</style>
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .preview-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface-soft);
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .preview-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+    .preview-card.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
+    .preview-thumb {
+      aspect-ratio: 16 / 9;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 0.78rem;
+    }
+    .preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .preview-meta {
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    /* Stats & Student List */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--text-muted); font-weight: 600; }
+    .kpi-val { font-size: 1.4rem; font-weight: 800; margin-top: 2px; }
+
+    .student-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+    .student-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .badge.ok { background: var(--success-soft); color: #047857; }
+    .badge.warn { background: var(--warning-soft); color: #b45309; }
+    .badge.bad { background: var(--danger-soft); color: var(--danger); }
+
+    .log-box {
+      margin-top: 14px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      max-height: 140px;
+      overflow-y: auto;
+    }
+
+    /* Tables & Admin */
+    .overview-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .split-2 {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .split-2 { grid-template-columns: 1fr; }
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      background: var(--surface-soft);
+    }
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--border);
+    }
+    .class-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+      cursor: pointer;
+      background: var(--surface-soft);
+    }
+    .class-item.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+      z-index: 100;
+      display: none;
+    }
+  </style>
 </head>
 <body>
-
-<header class="header">
-  <div class="brand">
-    <div class="brand-logo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-    </div>
-    <div>
-      <h1>Theo dõi lớp học</h1>
-      <small>YOLOv12 · ArcFace · Pose</small>
-    </div>
-  </div>
-
-  <div class="source-bar">
-    <input id="videoSource" value="" placeholder="rtsp://user@ddns:15554/... hoặc đường dẫn file" title="rtsp://user@hostname:cổng/... = camera IP hoặc DDNS; hoặc đường dẫn file video">
-    <button class="btn btn-connect" id="btnConnect" onclick="connect()">Kết nối</button>
-    <button class="btn btn-cut" id="btnCut" onclick="cutSession()" disabled title="Lưu báo cáo phiên này lên hệ thống và dừng ghi. Không tải file về máy.">Ngắt phiên</button>
-    <button class="btn btn-start" id="btnStart" onclick="startSession()" disabled title="Bắt đầu ghi phiên mới sau khoảng giao thoa giữa hai tiết.">Bắt đầu phiên</button>
-    <button class="btn btn-stop" id="btnStop" onclick="disconnect()" disabled>Dừng</button>
-  </div>
-
-  <div class="header-actions">
-    <input type="file" id="fileInput" accept="video/*,.mp4,.avi,.mov,.mkv,.webm,.m4v,.mts,.m2ts" style="display:none" onchange="uploadVideo(this.files[0])">
-    <button class="btn btn-upload" id="btnUpload" onclick="document.getElementById('fileInput').click()">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
-      Tải video lên
-    </button>
-    <progress class="upload-progress" id="uploadProgress" max="100" value="0"></progress>
-    <button class="btn btn-excel" id="btnExcel" onclick="downloadReport()" disabled title="Tải file Excel hành vi từng học sinh (theo ngày giờ trên video)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13l4 5M12 13l-4 5"/></svg>
-      Xuất Excel
-    </button>
-    <button class="btn btn-ghost" onclick="location.href='/admin'" title="Thêm lớp, học sinh và xem thống kê điểm danh">Quản lý lớp</button>
-    <span class="status disconnected" id="statusBadge">Chưa kết nối</span>
-  </div>
-</header>
-
-<main class="main">
-  <section class="video-panel" id="videoPanel">
-    <div class="placeholder" id="placeholder">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-      <b>Chưa có nguồn video</b>
-      <span>Ở tab <b>Camera</b>, nhập hostname DDNS và cổng Port Forward, rồi bấm <b>Theo dõi</b>. Hoặc bấm <b>Tải video lên</b>.</span>
-    </div>
-    <div class="cam-grid" id="camGrid"></div>
-    <img id="frameImg" alt="" style="display:none">
-    <div class="hud">
-      <span>Trên khung: <b id="hCount">-</b></span>
-      <span>Cần xem (khung B4/B5): <b id="hFocused">-</b></span>
-      <span>Đã gán tên: <b id="hNamed">-</b></span>
-    </div>
-    <div class="legend-overlay" id="legendOverlay">
-      <div class="ov-title">Chú thích nhãn trên video: <b>1 · Cúi đầu lâu</b> = số thứ tự trong danh sách · hành vi chính</div>
-      <div class="ov-grid" id="legendOverlayGrid"></div>
-    </div>
-    <div class="vp-tools">
-      <button type="button" id="btnLegend" title="Phím L">Chú thích</button>
-      <button type="button" id="btnFit" title="Phím C">Lấp đầy</button>
-      <button type="button" id="btnFull" title="Phím F hoặc nhấp đúp vào video">Toàn màn hình</button>
-    </div>
-  </section>
-
-  <aside class="sidebar">
-    <div class="kpis">
-      <div class="card kpi" style="--kpi: var(--info)"><div class="label">Trên khung</div><div class="value" id="studentCount">-</div></div>
-      <div class="card kpi" style="--kpi: var(--bad)"><div class="label">Cần xem (khung)</div><div class="value" id="focusedCount" title="Số người trên khung đang có tín hiệu B4/B5 — không phải điểm tập trung">-</div></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">🎓</div>
+      <span>Classroom AI Monitor</span>
     </div>
 
-    <div class="card meta-card">
-      <div class="meta-item"><div class="label">Đã gán tên (khóa)</div><div class="value" id="namedCount">-</div></div>
-      <div class="meta-item"><div class="label">Phân tích (ms)</div><div class="value" id="analysisMs">-</div></div>
-      <div class="meta-item"><div class="label">Khung</div><div class="value" id="frameIdx">-</div></div>
-    </div>
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="live">📹 Giám sát trực tiếp</button>
+      <button class="nav-tab" data-tab="classes">👥 Lớp học &amp; Sinh viên</button>
+      <button class="nav-tab" data-tab="reports">📊 Báo cáo Excel</button>
+      <button class="nav-tab" data-tab="settings">⚙️ Cài đặt AI</button>
+    </nav>
 
-    <div class="class-filter" title="Chọn lớp để xem sĩ số và thống kê theo lớp">
-      <label for="classFilter">Lớp theo dõi</label>
-      <select id="classFilter">
-        <option value="">Tất cả lớp</option>
-      </select>
+    <div id="statusPill" class="status-pill">
+      <span class="status-dot"></span>
+      <span id="statusText">Chưa kết nối</span>
     </div>
+  </header>
 
-    <div class="card panel-card">
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="cameras" onclick="showTab('cameras')">Camera</button>
-        <button class="tab-btn" data-tab="class" onclick="showTab('class')">Lớp học</button>
-        <button class="tab-btn" data-tab="students" onclick="showTab('students')">Trên khung</button>
-        <button class="tab-btn" data-tab="legend" onclick="showTab('legend')">Hành vi</button>
-        <button class="tab-btn" data-tab="arcface" onclick="showTab('arcface')">Nhận diện</button>
-        <button class="tab-btn" data-tab="log" onclick="showTab('log')">Nhật ký</button>
+  <main class="container">
+    <!-- TAB 1: LIVE MONITOR -->
+    <section id="tab-live" class="tab-panel active">
+      <div class="card control-bar">
+        <div class="control-group">
+          <select id="liveClassSelect" title="Chọn lớp học"></select>
+          <select id="liveSourceSelect" title="Chọn camera hoặc nguồn video">
+            <option value="">-- Chọn camera / nguồn --</option>
+          </select>
+          <input id="customSourceInput" type="text" placeholder="Hoặc nhập RTSP / đường dẫn video..." style="min-width: 240px;" />
+        </div>
+
+        <div class="control-group">
+          <button id="btnConnect" class="btn btn-primary">▶ Kết nối</button>
+          <button id="btnStop" class="btn btn-danger" disabled>⏹ Dừng</button>
+          <button id="btnCut" class="btn btn-warning" disabled>✂ Ngắt phiên</button>
+          <button id="btnStart" class="btn btn-success" disabled>➕ Phiên mới</button>
+          <button id="btnExcel" class="btn" disabled>📥 Tải Excel</button>
+        </div>
+
+        <div class="control-group" style="margin-left:auto;">
+          <input id="fileInput" type="file" accept="video/*" style="display:none;" />
+          <button id="btnUpload" class="btn">⬆ Tải video lên</button>
+          <progress id="uploadProgress" value="0" max="100" style="display:none; width:90px;"></progress>
+        </div>
       </div>
 
-      <div class="tab-panel active" id="tab-cameras">
-        <div class="lg-section">Camera từ xa — Port Forward + DDNS</div>
-        <form class="src-form" id="srcForm">
-          <label>Tên camera
-            <input id="srcName" maxlength="40" placeholder="Camera bảng" required>
-          </label>
-          <label>Hostname DDNS
-            <input id="srcHost" placeholder="your-ddns.ddns.net" required autocomplete="off" spellcheck="false">
-          </label>
-          <div class="row">
-            <label>Cổng ngoài
-              <input id="srcPort" inputmode="numeric" value="15554" required>
-            </label>
-            <label>Tên đăng nhập
-              <input id="srcUser" placeholder="admin" autocomplete="off" required>
-            </label>
+      <div class="live-grid">
+        <div>
+          <div id="videoStage" class="video-stage">
+            <img id="liveFrame" alt="Luồng video trực tiếp" />
+            <div class="video-placeholder">
+              <div style="font-size:2rem; margin-bottom:8px;">🎥</div>
+              <div style="font-weight:600; color:#e2e8f0;">Chưa có luồng video đang phát</div>
+              <div style="font-size:0.85rem; margin-top:4px;">Chọn lớp học, nguồn camera hoặc tải video lên rồi nhấn Kết nối.</div>
+            </div>
           </div>
-          <label>Mật khẩu
-            <input id="srcPass" type="password" autocomplete="new-password">
-          </label>
-          <label>Đường dẫn stream
-            <input id="srcPath" placeholder="/Streaming/Channels/101" spellcheck="false">
-          </label>
-          <button class="btn btn-connect" type="submit">Thêm camera</button>
-        </form>
-        <div class="att-note">Trên router phía camera, chuyển cổng ngoài (mặc định 15554) vào cổng 554 của camera và trỏ hostname DDNS tới IP public của router. Ứng dụng gọi URL đó qua Internet; OpenCV đọc frame và YOLO chạy trên máy này. Bấm <b>Theo dõi</b> để chạy nhận diện.</div>
-        <div class="lg-section">Hoặc link RTSP / camera trên máy</div>
-        <form class="src-form" id="srcLinkForm">
-          <input id="srcUrl" placeholder="rtsp://... hoặc 0 hoặc tên OBS" required>
-          <button class="btn btn-ghost" type="submit">Thêm bằng link</button>
-        </form>
-        <div id="srcList" style="margin-top:10px"><span class="empty">Chưa thêm camera</span></div>
-      </div>
 
-      <div class="tab-panel" id="tab-class">
-        <div class="att-note" style="margin:0 0 10px">Điểm danh và kết luận tập trung theo lớp đã chọn ở ô <b>Lớp theo dõi</b>. Phải chọn lớp trước khi Kết nối / Tải video.</div>
-        <div class="lg-section">Điểm danh</div>
-        <div class="att-grid">
-          <div class="mini present">
-            <div class="label">Có mặt / sĩ số</div>
-            <div class="value" id="attPresent">-</div>
-            <div class="focus-bar"><i id="attPresentBar"></i></div>
+          <div class="card" style="margin-top:16px;">
+            <div class="card-title">
+              <span>📷 Camera khả dụng (Xem trước)</span>
+              <div style="display:flex; gap:8px;">
+                <input id="newCamName" type="text" placeholder="Tên camera" style="width:130px;" />
+                <input id="newCamUrl" type="text" placeholder="RTSP / index (0)" style="width:180px;" />
+                <button id="btnAddCam" class="btn btn-sm btn-primary">+ Thêm</button>
+              </div>
+            </div>
+            <div id="previewGrid" class="preview-grid"></div>
           </div>
-          <div class="mini absent"><div class="label">Vắng / chưa nhận diện</div><div class="value" id="attAbsent">-</div></div>
+
+          <div id="logBox" class="log-box">Sẵn sàng.</div>
         </div>
-        <div class="lg-section">Kết luận tập trung</div>
-        <div class="att-grid groups">
-          <div class="mini"><div class="label">Tập trung</div><div class="value" id="attFocusOn">-</div></div>
-          <div class="mini review"><div class="label">Không tập trung</div><div class="value" id="attFocusOff">-</div></div>
-          <div class="mini"><div class="label">Chưa đủ dữ liệu</div><div class="value" id="attFocusNA">-</div></div>
+
+        <aside class="card">
+          <div class="card-title">
+            <span>📈 Thống kê phiên học</span>
+            <span id="fpsBadge" class="badge">0 fps</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label">Tổng số người</div>
+              <div id="kpiTotal" class="kpi-val">0</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Đã nhận diện</div>
+              <div id="kpiRecognized" class="kpi-val" style="color:var(--primary);">0</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Tập trung</div>
+              <div id="kpiFocused" class="kpi-val" style="color:var(--success);">0</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Cần lưu ý</div>
+              <div id="kpiAlert" class="kpi-val" style="color:var(--warning);">0</div>
+            </div>
+          </div>
+
+          <div class="card-title" style="margin-top:8px;">
+            <span>🧑‍🎓 Sinh viên trong khung hình</span>
+          </div>
+          <div id="studentFeed" class="student-feed">
+            <div style="color:var(--text-muted); font-size:0.85rem;">Chưa có dữ liệu nhận diện.</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: CLASSES & STUDENTS -->
+    <section id="tab-classes" class="tab-panel">
+      <div class="overview-row">
+        <div class="card">
+          <div class="kpi-label">Tổng số lớp</div>
+          <div id="ovClasses" class="kpi-val">0</div>
         </div>
-        <div class="lg-section">Có mặt — kết luận xếp trước</div>
-        <div id="attList"><span class="empty">Chưa nhận diện được học sinh nào</span></div>
-        <div class="lg-section">Vắng / chưa nhận diện (<span id="attAbsentN">0</span>)</div>
-        <div class="chips" id="attAbsentList"><span class="empty">—</span></div>
-        <div class="att-note" id="attNote"></div>
+        <div class="card">
+          <div class="kpi-label">Tổng sinh viên</div>
+          <div id="ovStudents" class="kpi-val">0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Ảnh khuôn mặt</div>
+          <div id="ovPhotos" class="kpi-val">0</div>
+        </div>
+        <div class="card" style="display:flex; align-items:center; justify-content:space-between;">
+          <div>
+            <div class="kpi-label">Bộ nhận diện ArcFace</div>
+            <div style="font-size:0.85rem; color:var(--text-muted);">Cập nhật khi thêm ảnh</div>
+          </div>
+          <button id="btnRebuildGallery" class="btn btn-primary btn-sm">🔄 Nạp lại</button>
+        </div>
       </div>
 
-      <div class="tab-panel" id="tab-students">
-        <div class="legend-inline">
-          <span><i style="background:#eb3c3c"></i>Cần xem (B4/B5)</span>
-          <span><i style="background:#38bdf8"></i>Hoạt động (B1/B2)</span>
-          <span><i style="background:#94a3b8"></i>Không gắn cảnh báo</span>
-          <span><i style="background:#46a0c8"></i>Chưa đủ tư thế</span>
+      <div class="split-2">
+        <div class="card">
+          <div class="card-title">🏫 Danh sách lớp</div>
+          <div style="display:flex; gap:6px; margin-bottom:12px;">
+            <input id="newClassId" type="text" placeholder="Mã lớp (vd: CNTT1)" style="flex:1;" />
+            <button id="btnCreateClass" class="btn btn-primary btn-sm">+ Tạo</button>
+          </div>
+          <div id="classList"></div>
         </div>
-        <div id="studentList"><span class="empty">Chưa có dữ liệu</span></div>
+
+        <div class="card">
+          <div class="card-title">
+            <span id="currentClassTitle">👥 Sinh viên</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a href="/api/admin/students/template" class="btn btn-sm">📄 Mẫu Excel</a>
+              <input id="importExcelInput" type="file" accept=".xlsx,.xls" style="display:none;" />
+              <button id="btnImportExcel" class="btn btn-sm">📥 Nhập Excel</button>
+            </div>
+          </div>
+
+          <form id="addStudentForm" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; padding:12px; background:var(--surface-soft); border-radius:var(--radius-sm); border:1px solid var(--border);">
+            <input id="stuCode" type="text" placeholder="Mã SV" required style="width:120px;" />
+            <input id="stuName" type="text" placeholder="Họ và tên" required style="flex:1; min-width:160px;" />
+            <input id="stuPhotos" type="file" accept="image/*" multiple style="max-width:220px;" />
+            <button type="submit" class="btn btn-primary btn-sm">+ Thêm sinh viên</button>
+          </form>
+
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ảnh</th>
+                  <th>Mã SV</th>
+                  <th>Họ và tên</th>
+                  <th>Số ảnh</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="studentTableBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <div class="tab-panel" id="tab-legend">
-        <div class="lg-section">Bật / tắt hành vi — áp dụng ngay, lưu cho lần sau</div>
-        <div class="lg-actions">
-          <button type="button" onclick="setAllBehaviors(true)">Bật tất cả</button>
-          <button type="button" onclick="setAllBehaviors(false)">Tắt tất cả</button>
+    <!-- TAB 3: REPORTS -->
+    <section id="tab-reports" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>📊 Danh sách báo cáo phiên học</span>
+          <button id="btnRefreshReports" class="btn btn-sm">🔄 Làm mới</button>
         </div>
-        <div id="legendList"><span class="empty">Đang tải chú thích...</span></div>
-        <div class="lg-section">Màu khung &amp; nhãn trên video</div>
-        <div class="lg-box"><i style="border-color:#eb3c3c"></i>Cần xem (B4/B5) — cúi đầu lâu hoặc gục xuống bàn; diễn giải R tùy ngữ cảnh A</div>
-        <div class="lg-box"><i style="border-color:#38bdf8"></i>Hoạt động (B1/B2) — giơ tay, viết bài; diễn giải E tùy ngữ cảnh A</div>
-        <div class="lg-box"><i style="border-color:#94a3b8"></i>Có tư thế, không gắn cảnh báo (ngồi bình thường → N theo ERNU)</div>
-        <div class="lg-box"><i style="border-color:#f59e0b"></i>Nghiêng người — chỉ ghi tư thế</div>
-        <div class="lg-box"><i style="border-color:#22c55e"></i>E/R/N/U — nhãn cửa sổ 10s trên báo cáo Excel (không phải điểm tập trung)</div>
-        <div class="lg-box"><i style="border-color:#46a0c8"></i>Không xác định — che khuất, quay lưng hoặc thiếu điểm khớp</div>
-        <div class="lg-box"><b>1 · Cúi đầu lâu</b>&nbsp;= số thứ tự trong danh sách (1 đến hết) · hành vi chính</div>
-        <div class="lg-box"><b>ID7</b>&nbsp;= chưa nhận diện được học sinh (số theo dõi tạm)</div>
-        <div class="lg-box"><span class="tag lock" style="margin-left:0">khóa</span>&nbsp;= khóa cứng mã HS (điểm tương đồng quy đổi ArcFace ≥ <span class="lgHardPct">45</span>% và hơn người khớp nhì ≥ <span class="lgHardMargin">10</span>%) — chỉ đổi khi HS khác có điểm cao hơn</div>
-        <div class="lg-box"><b>Điểm tương đồng quy đổi (%)</b>&nbsp;= cosine × 100, không phải xác suất nhận diện đúng.</div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Tên file</th>
+                <th>Kích thước</th>
+                <th>Ngày tạo</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="reportsTableBody"></tbody>
+          </table>
+        </div>
       </div>
+    </section>
 
-      <div class="tab-panel" id="tab-arcface">
-        <div class="lg-section">Ngưỡng ArcFace — điểm tương đồng quy đổi (%), áp dụng ngay</div>
-        <div class="th-row">
-          <div class="th-head"><span>Ngưỡng nhận diện</span><b><span id="thMatchVal">-</span>%</b></div>
-          <input type="range" id="thMatch" min="10" max="80" step="1">
-          <div class="th-help">Điểm tương đồng quy đổi từ mức này trở lên mới gắn tên. Thấp: nhận nhiều hơn nhưng dễ nhầm;
-            cao: ít nhầm hơn nhưng em ngồi xa / nghiêng mặt có thể không được nhận ra (bị tính vắng).
-            Không dùng thuật ngữ “độ chính xác nhận diện (%)”.</div>
+    <!-- TAB 4: AI SETTINGS -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-title">
+            <span>🧠 Nhận diện hành vi</span>
+            <button id="btnSaveBehaviors" class="btn btn-primary btn-sm">💾 Lưu</button>
+          </div>
+          <div id="behaviorSettingsList"></div>
         </div>
-        <div class="th-row">
-          <div class="th-head"><span>Ngưỡng khóa cứng</span><b><span id="thHardVal">-</span>%</b></div>
-          <input type="range" id="thHard" min="10" max="90" step="1">
-          <div class="th-help">Điểm tương đồng từ mức này trở lên (và hơn người khớp nhì đủ xa) thì giữ chặt mã HS, chỉ đổi khi HS khác
-            có điểm cao hơn. Không thấp hơn ngưỡng nhận diện.</div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>🎯 Ngưỡng nhận diện ArcFace</span>
+            <button id="btnSaveArcface" class="btn btn-primary btn-sm">💾 Lưu</button>
+          </div>
+          <div id="arcfaceSettingsForm" style="display:flex; flex-direction:column; gap:12px;"></div>
         </div>
-        <div class="th-row">
-          <div class="th-head"><span>Chênh lệch tối thiểu để khóa cứng</span><b><span id="thMarginVal">-</span>%</b></div>
-          <input type="range" id="thMargin" min="0" max="30" step="1">
-          <div class="th-help">Người khớp nhất phải hơn người khớp thứ hai ít nhất mức này (điểm tương đồng quy đổi).</div>
-        </div>
-        <div class="th-stats" id="thStats"></div>
-        <div id="thDirty">Chưa áp dụng — bấm Áp dụng để lưu.</div>
-        <div class="lg-actions">
-          <button type="button" class="primary" id="thApply" onclick="saveThresholds()">Áp dụng</button>
-          <button type="button" id="thReset" onclick="loadThresholds()">Hoàn tác</button>
-        </div>
-        <div class="att-note">Nâng ngưỡng khi đang chạy: các em đang có tên nhưng khớp dưới ngưỡng mới sẽ bị bỏ tên và nhận diện lại.
-          Hạ ngưỡng: áp dụng cho các lần nhận diện tiếp theo.</div>
       </div>
+    </section>
+  </main>
 
-      <div class="tab-panel" id="tab-log">
-        <div id="logPanel"></div>
-      </div>
-    </div>
-  </aside>
-</main>
+  <div id="toast" class="toast"></div>
 
-<script>
-let ws = null;
-let reportUrl = null;
-const panel = document.getElementById('videoPanel');
-const frameImg = document.getElementById('frameImg');
-const placeholder = document.getElementById('placeholder');
-const btnFull = document.getElementById('btnFull');
-const btnFit = document.getElementById('btnFit');
-let fitMode = localStorage.getItem('fitMode') === 'cover' ? 'cover' : 'contain';
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let ws = null;
+    let previewWs = null;
+    let activeCameraId = '';
+    let selectedClass = '';
+    let reportUrl = '';
+    let betweenSessions = false;
+    let lastFrameUrl = null;
 
-// Thay bằng /api/legend khi tải xong (giữ đồng bộ với ngưỡng phía server)
-let LEGEND = [
-  { name: 'Cúi đầu lâu', short: 'Cúi lâu', group: 'review' },
-  { name: 'Gục xuống bàn', short: 'Gục bàn', group: 'review' },
-  { name: 'Không xác định', short: 'Chưa rõ', group: 'unknown', toggle: false },
-  { name: 'Giơ tay', short: 'Giơ tay', group: 'activity' },
-  { name: 'Viết bài', short: 'Viết', group: 'activity' },
-  { name: 'Quay đầu', short: 'Quay', group: 'activity' },
-  { name: 'Nghiêng người', short: 'Nghiêng', group: 'posture' },
-];
-
-function legendOf(reason) {
-  return LEGEND.find(l => reason.startsWith(l.name)) || null;
-}
-
-function tagClass(lg) {
-  if (!lg) return 'review';
-  return lg.group || (lg.positive ? 'activity' : 'review');
-}
-
-function reasonTags(reasons) {
-  if (!reasons || !reasons.length) return '<span class="tag clear">Không gắn cảnh báo</span>';
-  return reasons.map(r => {
-    const lg = legendOf(r);
-    const tip = lg && lg.condition ? `${r} — ${lg.condition}` : r;
-    return `<span class="tag ${tagClass(lg)}" title="${esc(tip)}">${esc(lg ? lg.name : r)}</span>`;
-  }).join('');
-}
-
-function renderLegend(data) {
-  if (data) LEGEND = data.behaviors;
-  document.getElementById('legendList').innerHTML = LEGEND.map(l => {
-    const on = l.enabled !== false;
-    const toggle = l.toggle !== false
-      ? `<label class="switch" title="${on ? 'Đang bật — bấm để tắt' : 'Đang tắt — bấm để bật'}">` +
-        `<input type="checkbox" data-name="${esc(l.name)}" ${on ? 'checked' : ''}><span></span></label>`
-      : '<span class="tag clear">luôn bật</span>';
-    return `<div class="lg-row ${on ? '' : 'off'}">` +
-      `<span class="tag ${tagClass(l)}">${esc(l.name)}</span>` +
-      `<div><div class="lg-cond">${esc(l.condition || '')}</div></div>` +
-      toggle +
-    '</div>';
-  }).join('');
-  document.getElementById('legendOverlayGrid').innerHTML = LEGEND.map(l => {
-    const off = l.enabled === false ? ' off' : '';
-    return `<span class="tag ${tagClass(l)}${off}">${esc(l.name)}</span>` +
-      `<span class="${off}">${esc(l.condition || '')}</span>`;
-  }).join('');
-}
-
-async function postBehaviors(body) {
-  document.querySelectorAll('#legendList input').forEach(i => { i.disabled = true; });
-  try {
-    const res = await fetch('/api/behaviors', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || res.status);
-    renderLegend(data);
-    const off = data.behaviors.filter(b => !b.enabled).map(b => b.name);
-    log('Hành vi đang tắt: ' + (off.length ? off.join(', ') : 'không có'));
-  } catch (err) {
-    log('Không đổi được bật/tắt hành vi: ' + err.message);
-    renderLegend(null);
-  }
-}
-
-function setAllBehaviors(on) { postBehaviors({ all: on }); }
-
-document.getElementById('legendList').addEventListener('change', (e) => {
-  const input = e.target.closest('input[data-name]');
-  if (input) postBehaviors({ enabled: { [input.dataset.name]: input.checked } });
-});
-
-fetch('/api/behaviors').then(r => r.json()).then(renderLegend).catch(() => renderLegend(null));
-
-// ---------- Ngưỡng ArcFace ----------
-const TH_INPUTS = { thMatch: 'match_pct', thHard: 'hard_lock_pct', thMargin: 'hard_lock_margin_pct' };
-let thSaved = null;
-
-function renderThresholds(data) {
-  thSaved = data;
-  for (const [id, key] of Object.entries(TH_INPUTS)) document.getElementById(id).value = Math.round(data[key]);
-  document.querySelectorAll('.lgHardPct').forEach(el => { el.textContent = Math.round(data.hard_lock_pct); });
-  document.querySelectorAll('.lgHardMargin').forEach(el => { el.textContent = Math.round(data.hard_lock_margin_pct); });
-  const stats = [`Gallery: <b>${data.gallery_size}</b> học sinh.`];
-  if (data.offdiag_mean_pct != null) {
-    stats.push(`Hai HS khác nhau trong gallery giống nhau trung bình <b>${data.offdiag_mean_pct}%</b>, ` +
-      `cặp giống nhất <b>${data.offdiag_max_pct}%</b> — ngưỡng nhận diện nên cao hơn rõ mức trung bình này.`);
-  }
-  document.getElementById('thStats').innerHTML = stats.join(' ');
-  updateThresholdLabels();
-}
-
-function updateThresholdLabels() {
-  const match = document.getElementById('thMatch');
-  const hard = document.getElementById('thHard');
-  if (+hard.value < +match.value) hard.value = match.value;
-  document.getElementById('thMatchVal').textContent = match.value;
-  document.getElementById('thHardVal').textContent = hard.value;
-  document.getElementById('thMarginVal').textContent = document.getElementById('thMargin').value;
-  const dirty = thSaved && Object.entries(TH_INPUTS).some(
-    ([id, key]) => +document.getElementById(id).value !== Math.round(thSaved[key]));
-  document.getElementById('thDirty').style.display = dirty ? 'block' : 'none';
-  document.getElementById('thApply').disabled = !dirty;
-}
-
-function loadThresholds() {
-  return fetch('/api/arcface').then(r => r.json()).then(renderThresholds)
-    .catch(err => log('Không đọc được ngưỡng ArcFace: ' + err.message));
-}
-
-async function saveThresholds() {
-  const body = {};
-  for (const [id, key] of Object.entries(TH_INPUTS)) body[key] = +document.getElementById(id).value;
-  document.getElementById('thApply').disabled = true;
-  try {
-    const res = await fetch('/api/arcface', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || res.status);
-    renderThresholds(data);
-    log(`Ngưỡng ArcFace (điểm tương đồng quy đổi): nhận diện ≥ ${data.match_pct}%, khóa cứng ≥ ${data.hard_lock_pct}% ` +
-      `(hơn người nhì ≥ ${data.hard_lock_margin_pct}%)` +
-      (data.dropped ? ` — bỏ tên ${data.dropped} người dưới ngưỡng mới` : ''));
-  } catch (err) {
-    log('Không đổi được ngưỡng ArcFace: ' + err.message);
-    updateThresholdLabels();
-  }
-}
-
-Object.keys(TH_INPUTS).forEach(id => document.getElementById(id).addEventListener('input', updateThresholdLabels));
-loadThresholds();
-
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-
-document.getElementById('classFilter').addEventListener('change', () => {
-  const next = document.getElementById('classFilter').value || '';
-  if (ws && ws.readyState === 1 && next !== selectedClass) {
-    const keep = selectedClass;
-    document.getElementById('classFilter').value = keep;
-    if (!confirm('Đổi lớp sẽ dừng phiên hiện tại và kết nối lại. Tiếp tục?')) return;
-    selectedClass = next;
-    localStorage.setItem('classFilter', selectedClass);
-    document.getElementById('classFilter').value = selectedClass;
-    const cam = activeCameraId;
-    disconnect();
-    setTimeout(() => connect(cam), 200);
-    return;
-  }
-  selectedClass = next;
-  localStorage.setItem('classFilter', selectedClass);
-  renderSummary();
-});
-
-async function loadClassOptions() {
-  try {
-    const res = await fetch('/api/admin/classes');
-    if (!res.ok) return;
-    const data = await res.json();
-    const classes = (data.classes || data || []).map(c => c.class_id || c).filter(Boolean);
-    syncClassFilter(classes);
-  } catch (_) { /* chưa có MongoDB / admin */ }
-}
-loadClassOptions();
-
-function shortId(sid) {
-  if (!sid) return '';
-  const m = String(sid).match(/^HS0*(\d+)$/i);
-  return m ? 'HS' + m[1] : String(sid);
-}
-
-function boxCode(s) {
-  if (s && s.code) return String(s.code);
-  return shortId(s && s.student_id);
-}
-
-function showTab(name) {
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
-}
-
-function log(msg) {
-  const el = document.getElementById('logPanel');
-  const ts = new Date().toLocaleTimeString();
-  el.insertAdjacentHTML('beforeend', `<div class="log-entry">[${ts}] ${esc(msg)}</div>`);
-  el.scrollTop = el.scrollHeight;
-}
-
-const STATUS_TEXT = { connected: 'Đang ghi phiên', disconnected: 'Chưa kết nối', loading: 'Đang tải', waiting: 'Chờ phiên mới' };
-function setStatus(state) {
-  const badge = document.getElementById('statusBadge');
-  badge.className = 'status ' + state;
-  badge.textContent = STATUS_TEXT[state] || state;
-}
-
-function setText(id, v) { document.getElementById(id).textContent = v; }
-
-let onFrameIds = new Set();
-let lastSummary = null;
-let selectedClass = localStorage.getItem('classFilter') || '';
-let knownClasses = [];
-
-function studentClass(s) {
-  return ((s && s.class_name) || '').trim();
-}
-
-function syncClassFilter(classes) {
-  const sel = document.getElementById('classFilter');
-  if (!sel) return;
-  const merged = new Set([...(knownClasses || []), ...(classes || [])].filter(Boolean));
-  if (selectedClass) merged.add(selectedClass);
-  const codes = [...merged].sort((a, b) => a.localeCompare(b, 'vi'));
-  knownClasses = codes;
-  const html = '<option value="">Tất cả lớp</option>' +
-    codes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-  if (sel.innerHTML !== html) {
-    sel.innerHTML = html;
-  }
-  sel.value = codes.includes(selectedClass) ? selectedClass : '';
-  if (!codes.includes(selectedClass)) selectedClass = '';
-  localStorage.setItem('classFilter', selectedClass);
-}
-
-function renderSummary(data) {
-  if (data) lastSummary = data;
-  data = lastSummary;
-  if (!data) return;
-  syncClassFilter([...(data.classes || []), data.default_class].filter(Boolean));
-
-  const cls = selectedClass;
-  const inClass = (s) => !cls || studentClass(s) === cls;
-  const present = (data.present || []).filter(inClass);
-  const absent = (data.absent || []).filter(inClass);
-  const rosterSize = cls
-    ? present.length + absent.length
-    : (data.roster_size || (present.length + absent.length));
-  const ernu = data.ernu || {};
-
-  setText('attPresent', `${present.length}/${rosterSize}`);
-  document.getElementById('attPresentBar').style.width =
-    (rosterSize ? Math.round(100 * present.length / rosterSize) : 0) + '%';
-  setText('attAbsent', absent.length);
-  setText('attAbsentN', absent.length);
-
-  const focusOn = present.filter(s => (s.ernu || {}).focus_verdict === 'Tập trung').length;
-  const focusOff = present.filter(s => (s.ernu || {}).focus_verdict === 'Không tập trung').length;
-  const focusNA = present.filter(s => {
-    const v = (s.ernu || {}).focus_verdict;
-    return !v || v === 'Chưa đủ dữ liệu';
-  }).length;
-
-  if (cls) {
-    setText('attFocusOn', String(focusOn));
-    setText('attFocusOff', String(focusOff));
-    setText('attFocusNA', String(focusNA));
-  } else {
-    setText('attFocusOn', ernu.n_tap_trung != null ? String(ernu.n_tap_trung) : String(focusOn));
-    setText('attFocusOff', ernu.n_khong_tap_trung != null ? String(ernu.n_khong_tap_trung) : String(focusOff));
-    setText('attFocusNA', ernu.n_chua_du_du_lieu != null ? String(ernu.n_chua_du_du_lieu) : String(focusNA));
-  }
-
-  const verdictRank = { 'Không tập trung': 0, 'Chưa đủ dữ liệu': 1, 'Tập trung': 2 };
-  document.getElementById('attList').innerHTML = present.length
-    ? present.slice()
-      .sort((a, b) => {
-        const av = verdictRank[(a.ernu && a.ernu.focus_verdict) || ''] ?? 3;
-        const bv = verdictRank[(b.ernu && b.ernu.focus_verdict) || ''] ?? 3;
-        if (av !== bv) return av - bv;
-        const as = (a.ernu && a.ernu.focus_score) || 0, bs = (b.ernu && b.ernu.focus_score) || 0;
-        return as - bs;
-      })
-      .map(s => {
-        const e = s.ernu || {};
-        const verdict = e.focus_verdict || 'Chưa đủ dữ liệu';
-        const rowCls = verdict === 'Không tập trung' ? 'review'
-          : (verdict === 'Tập trung' ? 'activity' : 'clear');
-        const dot = onFrameIds.has(s.student_id) ? '<span class="on-frame" title="Đang trên khung"></span>' : '';
-        const bits = [`<b>${esc(verdict)}</b>`];
-        if (e.focus_score != null) bits.push(`điểm ${e.focus_score}`);
-        return '<div class="student-row">' +
-          `<div class="id-badge ${rowCls}">${esc(boxCode(s))}</div>` +
-          '<div class="info">' +
-            `<div class="name">${esc(s.name || s.student_id)}${dot}</div>` +
-            `<div class="att-meta">${bits.join(' · ')}</div>` +
-          '</div>' +
-        '</div>';
-      }).join('')
-    : '<span class="empty">Chưa nhận diện được học sinh nào' + (cls ? ` trong lớp ${esc(cls)}` : '') + '</span>';
-
-  document.getElementById('attAbsentList').innerHTML = absent.length
-    ? absent.map(s => `<span class="chip" title="${esc(s.student_id)}">${esc(s.name || s.student_id)}</span>`).join('')
-    : '<span class="empty">Đủ sĩ số</span>';
-
-  const classNote = cls ? `Đang xem lớp ${cls}. ` : 'Đang xem tất cả lớp. ';
-  document.getElementById('attNote').textContent =
-    classNote +
-    (data.unknown_tracks ? `${data.unknown_tracks} người trên khung chưa nhận diện được mặt (chưa tính vào có mặt). ` : '') +
-    `Điểm ≥ ${ernu.focus_threshold ?? 50} → «Tập trung». Cần ≥ ~20s dữ liệu hợp lệ để kết luận.`;
-}
-
-function renderStats(data) {
-  const list = data.students || [];
-  onFrameIds = new Set(list.filter(s => s.known && s.student_id).map(s => s.student_id));
-  const review = list.filter(s => s.group === 'review').length;
-  setText('studentCount', list.length);
-  setText('focusedCount', review);
-  setText('namedCount', data.identified != null ? `${data.identified} (${data.hard_locked ?? 0})` : '-');
-  setText('analysisMs', data.analysis_ms ?? '-');
-  setText('frameIdx', data.frame_idx);
-  setText('hCount', list.length);
-  setText('hFocused', review);
-  setText('hNamed', data.identified ?? '-');
-  const el = document.getElementById('studentList');
-  if (!list.length) {
-    el.innerHTML = '<span class="empty">Chưa phát hiện học sinh</span>';
-    return;
-  }
-  const rank = { review: 0, activity: 1, posture: 2, clear: 3, unknown: 4 };
-  el.innerHTML = list
-    .slice()
-    .sort((a, b) => (rank[a.group] ?? 4) - (rank[b.group] ?? 4))
-    .map(s => {
-      const cls = s.group || 'unknown';
-      const badge = s.known ? boxCode(s) : ('ID' + s.id);
-      const who = s.known ? (s.name || s.student_id) : 'Chưa nhận diện';
-      const pct = s.match_pct != null ? ` (tương đồng ${Math.round(s.match_pct)}%)` : '';
-      const lock = s.hard_locked ? '<span class="tag lock" title="Khóa cứng: chỉ đổi khi học sinh khác có điểm tương đồng quy đổi cao hơn">khóa</span>' : '';
-      const why = s.posed ? reasonTags(s.reasons) : '<span class="tag unknown">Chưa thấy tư thế</span>';
-      return '<div class="student-row">' +
-        `<div class="id-badge ${cls}">${esc(badge)}</div>` +
-        '<div class="info">' +
-          `<div class="name">${esc(who)}${pct}${lock}</div>` +
-          `<div class="reasons">${why}</div>` +
-        '</div>' +
-      '</div>';
-    }).join('');
-}
-
-let activeCameraId = null;
-let betweenSessions = false;
-
-function connect(cameraId) {
-  selectedClass = document.getElementById('classFilter').value || selectedClass || '';
-  localStorage.setItem('classFilter', selectedClass);
-  if (!selectedClass) {
-    log('Chọn lớp theo dõi trước khi kết nối (ô «Lớp theo dõi» bên phải).');
-    showTab('class');
-    document.getElementById('classFilter').focus();
-    alert('Chọn lớp theo dõi trước. Điểm danh và hành vi chỉ tính trong lớp đã chọn.');
-    return;
-  }
-  if (ws) {
-    const old = ws;
-    ws = null;
-    old.close();
-  }
-  const source = document.getElementById('videoSource').value;
-  activeCameraId = cameraId || null;
-  betweenSessions = false;
-  setStatus('loading');
-  const shown = activeCameraId
-    ? ((cameraSnapshot.find(c => c.id === activeCameraId) || {}).name || 'camera đã lưu')
-    : source.replace(/(:\/\/[^:\/@]+):[^@\/]*@/, '$1:***@');
-  log('Đang kết nối tới ' + shown + ' · lớp ' + selectedClass + '...');
-
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const socket = new WebSocket(proto + '//' + location.host + '/ws');
-  ws = socket;
-  socket.binaryType = 'blob';
-
-  socket.onopen = () => {
-    document.getElementById('btnConnect').disabled = true;
-    document.getElementById('btnStop').disabled = false;
-    const payload = activeCameraId
-      ? { camera_id: activeCameraId, class_id: selectedClass }
-      : { video_source: source, class_id: selectedClass };
-    socket.send(JSON.stringify(payload));
-  };
-
-  socket.onmessage = (event) => {
-    if (event.data instanceof Blob) { showFrame(event.data); return; }
-    const data = JSON.parse(event.data);
-    if (data.error) {
-      log('LỖI: ' + data.error);
-      if (ws && ws.readyState === 1) {
-        document.getElementById('btnCut').disabled = betweenSessions;
-        document.getElementById('btnStart').disabled = !betweenSessions;
-      }
-      return;
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 3000);
     }
-    if (data.status === 'loading') {
-      log(data.message + ' (' + data.resolution.join('x') + ', ' + Number(data.fps).toFixed(1) + ' fps)');
-      return;
+
+    function log(msg) {
+      const box = $('logBox');
+      const time = new Date().toLocaleTimeString('vi-VN');
+      box.innerHTML = `<div>[${time}] ${msg}</div>` + box.innerHTML;
     }
-    if (data.status) {
-      if (data.status === 'streaming') {
-        setStatus('connected');
-        panel.classList.add('analyzing');
-        betweenSessions = false;
-        document.getElementById('btnCut').disabled = false;
-        document.getElementById('btnStart').disabled = true;
-        if (data.camera_id) activeCameraId = data.camera_id;
-        syncCameraLayout();
+
+    // Tab switching
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        $('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'classes') loadAdminData();
+        if (btn.dataset.tab === 'reports') loadReports();
+        if (btn.dataset.tab === 'settings') loadSettings();
+      });
+    });
+
+    function setStatus(state) {
+      const pill = $('statusPill');
+      const text = $('statusText');
+      pill.className = 'status-pill';
+      if (state === 'connected') {
+        pill.classList.add('connected');
+        text.textContent = 'Đang phân tích';
+      } else if (state === 'waiting') {
+        pill.classList.add('waiting');
+        text.textContent = 'Tạm ngắt phiên';
+      } else {
+        text.textContent = 'Chưa kết nối';
       }
-      if (data.status === 'session_cut') {
-        betweenSessions = true;
-        document.getElementById('btnCut').disabled = true;
-        document.getElementById('btnStart').disabled = false;
-        setStatus('waiting');
-        clearSessionBoard();
-        log(data.message);
-        if (data.report_url) {
-          reportUrl = data.report_url;
-          document.getElementById('btnExcel').disabled = false;
+    }
+
+    // Load classes for both Live & Admin
+    async function loadClasses() {
+      const res = await fetch('/api/admin/classes');
+      const data = await res.json();
+      const classes = data.classes || [];
+      const sel = $('liveClassSelect');
+      sel.innerHTML = classes.map(c => `<option value="${c.id}">${c.id} (${c.student_count || 0} SV)</option>`).join('');
+      if (!selectedClass && classes.length) selectedClass = classes[0].id;
+      if (selectedClass) sel.value = selectedClass;
+      return classes;
+    }
+    $('liveClassSelect').addEventListener('change', (e) => { selectedClass = e.target.value; });
+
+    // Load camera sources
+    async function loadSources() {
+      const res = await fetch('/api/sources');
+      const data = await res.json();
+      const cams = data.cameras || [];
+      const sel = $('liveSourceSelect');
+      sel.innerHTML = '<option value="">-- Chọn camera / nguồn --</option>' +
+        cams.map(c => `<option value="${c.id}">${c.name || c.id}</option>`).join('');
+    }
+
+    $('liveSourceSelect').addEventListener('change', (e) => {
+      activeCameraId = e.target.value;
+    });
+
+    $('btnAddCam').addEventListener('click', async () => {
+      const name = $('newCamName').value.trim();
+      const source = $('newCamUrl').value.trim();
+      if (!source) return toast('Vui lòng nhập RTSP hoặc index camera');
+      const res = await fetch('/api/sources', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name || source, source })
+      });
+      if (res.ok) {
+        $('newCamName').value = '';
+        $('newCamUrl').value = '';
+        toast('Đã thêm nguồn camera');
+        loadSources();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        toast(err.detail || 'Lỗi thêm camera');
+      }
+    });
+
+    // Live WebSocket
+    $('btnConnect').addEventListener('click', () => {
+      const custom = $('customSourceInput').value.trim();
+      const source = custom || activeCameraId;
+      if (!source) return toast('Vui lòng chọn camera hoặc nhập nguồn video');
+      if (!selectedClass) return toast('Vui lòng chọn lớp học');
+
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const socket = new WebSocket(proto + '//' + location.host + '/ws');
+      ws = socket;
+      socket.binaryType = 'blob';
+
+      socket.onopen = () => {
+        $('btnConnect').disabled = true;
+        $('btnStop').disabled = false;
+        const payload = (!custom && activeCameraId)
+          ? { camera_id: activeCameraId, class_id: selectedClass }
+          : { video_source: source, class_id: selectedClass };
+        socket.send(JSON.stringify(payload));
+        log('Đang kết nối luồng video...');
+      };
+
+      socket.onmessage = (event) => {
+        if (event.data instanceof Blob) {
+          if (lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
+          lastFrameUrl = URL.createObjectURL(event.data);
+          $('liveFrame').src = lastFrameUrl;
+          $('videoStage').classList.add('has-frame');
+          return;
         }
+        const data = JSON.parse(event.data);
+        if (data.error) { log('LỖI: ' + data.error); toast(data.error); return; }
+        if (data.status === 'streaming') {
+          setStatus('connected');
+          betweenSessions = false;
+          $('btnCut').disabled = false;
+          $('btnStart').disabled = true;
+          if (data.report_url) { reportUrl = data.report_url; $('btnExcel').disabled = false; }
+          log(data.message || 'Đang phát trực tiếp');
+        } else if (data.status === 'session_cut') {
+          setStatus('waiting');
+          betweenSessions = true;
+          $('btnCut').disabled = true;
+          $('btnStart').disabled = false;
+          if (data.report_url) { reportUrl = data.report_url; $('btnExcel').disabled = false; }
+          log(data.message || 'Đã ngắt phiên');
+        } else if (data.status === 'session_started') {
+          setStatus('connected');
+          betweenSessions = false;
+          $('btnCut').disabled = false;
+          $('btnStart').disabled = true;
+          log(data.message || 'Đã bắt đầu phiên mới');
+        } else if (data.fps !== undefined || data.people !== undefined || data.summary !== undefined) {
+          updateStats(data);
+        } else if (data.message) {
+          log(data.message);
+        }
+      };
+
+      socket.onclose = () => {
+        setStatus('idle');
+        $('btnConnect').disabled = false;
+        $('btnStop').disabled = true;
+        $('btnCut').disabled = true;
+        $('btnStart').disabled = true;
+        log('Đã ngắt kết nối.');
+      };
+    });
+
+    $('btnStop').addEventListener('click', () => { if (ws) ws.close(); });
+    $('btnCut').addEventListener('click', () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ action: 'cut_session' })); });
+    $('btnStart').addEventListener('click', () => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ action: 'start_session' })); });
+    $('btnExcel').addEventListener('click', () => { if (reportUrl) window.open(reportUrl, '_blank'); });
+
+    function updateStats(data) {
+      if (data.fps !== undefined) $('fpsBadge').textContent = Number(data.fps).toFixed(1) + ' fps';
+      const people = data.people || data.detections || [];
+      $('kpiTotal').textContent = data.total ?? people.length;
+      const recognized = people.filter(p => p.name && p.name !== 'Unknown').length;
+      $('kpiRecognized').textContent = recognized;
+      const focused = people.filter(p => !p.alert && (!p.behavior || p.behavior === 'focused' || p.behavior === 'normal')).length;
+      $('kpiFocused').textContent = focused;
+      $('kpiAlert').textContent = Math.max(0, people.length - focused);
+
+      const feed = $('studentFeed');
+      if (!people.length) {
+        feed.innerHTML = '<div style="color:var(--text-muted); font-size:0.85rem;">Không có người trong khung hình.</div>';
         return;
       }
-      if (data.status === 'session_started') {
-        betweenSessions = false;
-        document.getElementById('btnStart').disabled = true;
-        document.getElementById('btnCut').disabled = false;
-        setStatus('connected');
-        clearSessionBoard();
-        log(data.message);
-        if (data.report_url) {
-          reportUrl = data.report_url;
-          document.getElementById('btnExcel').disabled = false;
+      feed.innerHTML = people.map(p => {
+        const name = p.name || 'Chưa rõ';
+        const beh = p.behavior_label || p.behavior || 'Bình thường';
+        const cls = p.alert ? 'warn' : 'ok';
+        return `<div class="student-item">
+          <div><strong>${name}</strong></div>
+          <span class="badge ${cls}">${beh}</span>
+        </div>`;
+      }).join('');
+    }
+
+    // Upload video
+    $('btnUpload').addEventListener('click', () => $('fileInput').click());
+    $('fileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const progress = $('uploadProgress');
+      progress.style.display = 'inline-block';
+      progress.value = 0;
+      const form = new FormData();
+      form.append('file', file);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/upload');
+      xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) progress.value = Math.round(ev.loaded / ev.total * 100); };
+      xhr.onload = () => {
+        progress.style.display = 'none';
+        $('fileInput').value = '';
+        if (xhr.status === 200) {
+          const res = JSON.parse(xhr.responseText);
+          $('customSourceInput').value = res.path || res.video_source || '';
+          toast('Tải video lên thành công');
+          log('Đã tải lên: ' + file.name);
+        } else {
+          toast('Lỗi tải video');
         }
+      };
+      xhr.send(form);
+    });
+
+    // Camera Previews WebSocket
+    function connectPreviews() {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      previewWs = new WebSocket(proto + '//' + location.host + '/ws/previews');
+      previewWs.binaryType = 'arraybuffer';
+      previewWs.onmessage = (event) => {
+        if (typeof event.data === 'string') {
+          const data = JSON.parse(event.data);
+          if (data.type === 'previews') renderPreviewCards(data.cameras || []);
+          return;
+        }
+        const bytes = new Uint8Array(event.data);
+        if (bytes[0] !== 80) return;
+        const n = (bytes[1] << 8) | bytes[2];
+        const id = new TextDecoder().decode(bytes.subarray(3, 3 + n));
+        const img = document.getElementById('prev-img-' + id);
+        if (img) {
+          const blob = new Blob([bytes.subarray(3 + n)], { type: 'image/jpeg' });
+          if (img._url) URL.revokeObjectURL(img._url);
+          img._url = URL.createObjectURL(blob);
+          img.src = img._url;
+        }
+      };
+      previewWs.onclose = () => setTimeout(connectPreviews, 2500);
+    }
+
+    function renderPreviewCards(cameras) {
+      const grid = $('previewGrid');
+      if (!cameras.length) {
+        grid.innerHTML = '<div style="color:var(--text-muted); font-size:0.85rem;">Chưa có camera nào được cấu hình.</div>';
         return;
       }
-      if (data.report_url) {
-        reportUrl = data.report_url;
-        document.getElementById('btnExcel').disabled = false;
+      grid.innerHTML = cameras.map(c => `
+        <div class="preview-card ${activeCameraId === c.id ? 'active' : ''}" onclick="selectPreviewCam('${c.id}')">
+          <div class="preview-thumb">
+            <img id="prev-img-${c.id}" alt="${c.name || c.id}" />
+          </div>
+          <div class="preview-meta">
+            <span>${c.name || c.id}</span>
+            <span class="badge">${c.status || 'sẵn sàng'}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+    window.selectPreviewCam = (id) => {
+      activeCameraId = id;
+      $('liveSourceSelect').value = id;
+      $('customSourceInput').value = '';
+      toast('Đã chọn camera: ' + id);
+    };
+
+    // Admin: Classes & Students
+    async function loadAdminData() {
+      const ov = await (await fetch('/api/admin/overview')).json();
+      $('ovClasses').textContent = ov.classes ?? 0;
+      $('ovStudents').textContent = ov.students ?? 0;
+      $('ovPhotos').textContent = ov.photos ?? 0;
+
+      const classes = await loadClasses();
+      const list = $('classList');
+      list.innerHTML = classes.map(c => `
+        <div class="class-item ${selectedClass === c.id ? 'active' : ''}" onclick="selectAdminClass('${c.id}')">
+          <div>
+            <strong>${c.id}</strong>
+            <div style="font-size:0.78rem; color:var(--text-muted);">${c.student_count || 0} sinh viên</div>
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteClass('${c.id}')">Xóa</button>
+        </div>
+      `).join('');
+      if (selectedClass) loadStudents(selectedClass);
+    }
+
+    window.selectAdminClass = (id) => {
+      selectedClass = id;
+      $('liveClassSelect').value = id;
+      loadAdminData();
+    };
+
+    $('btnCreateClass').addEventListener('click', async () => {
+      const id = $('newClassId').value.trim();
+      if (!id) return;
+      const res = await fetch('/api/admin/classes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ class_id: id })
+      });
+      if (res.ok) {
+        $('newClassId').value = '';
+        selectedClass = id;
+        toast('Đã tạo lớp ' + id);
+        loadAdminData();
+      } else {
+        toast('Không thể tạo lớp');
       }
-      log(data.message);
-      return;
-    }
-    if (data.type === 'stats') renderStats(data);
-    else if (data.type === 'summary') renderSummary(data);
-  };
-
-  socket.onclose = () => {
-    if (ws && ws !== socket) return;
-    setStatus('disconnected');
-    document.getElementById('btnConnect').disabled = false;
-    document.getElementById('btnStop').disabled = true;
-    document.getElementById('btnCut').disabled = true;
-    document.getElementById('btnStart').disabled = true;
-    betweenSessions = false;
-    panel.classList.remove('analyzing');
-    activeCameraId = null;
-    frameImg.style.display = 'none';
-    syncCameraLayout();
-    log('Đã ngắt kết nối');
-    ws = null;
-  };
-  socket.onerror = () => { if (ws === socket) log('Lỗi kết nối'); };
-}
-
-let frameUrl = null;
-let frameLoading = false;
-function showFrame(blob) {
-  if (frameLoading) return;
-  frameLoading = true;
-  const url = URL.createObjectURL(blob);
-  frameImg.onload = frameImg.onerror = () => {
-    if (frameUrl) URL.revokeObjectURL(frameUrl);
-    frameUrl = url;
-    frameLoading = false;
-  };
-  frameImg.src = url;
-  frameImg.style.display = '';
-  placeholder.style.display = 'none';
-}
-
-const CAM_STATUS = { online: 'Trực tiếp', connecting: 'Đang nối', analyzing: 'Đang phân tích', error: 'Lỗi', offline: 'Tắt' };
-let cameraSnapshot = [];
-const camEpochs = {};
-const camTiles = new Map();
-const camGrid = document.getElementById('camGrid');
-
-function syncCameraLayout() {
-  const watching = panel.classList.contains('analyzing');
-  const visible = cameraSnapshot.filter(c => !watching || c.id !== activeCameraId);
-  panel.classList.toggle('has-cams', visible.length > 0);
-  const keep = new Set(visible.map(c => c.id));
-  for (const [id, tile] of camTiles) {
-    if (!keep.has(id)) {
-      if (tile._url) URL.revokeObjectURL(tile._url);
-      tile.remove();
-      camTiles.delete(id);
-    }
-  }
-  for (const cam of visible) {
-    let tile = camTiles.get(cam.id);
-    if (!tile) {
-      tile = document.createElement('div');
-      tile.className = 'cam-tile';
-      tile.innerHTML = '<img alt=""><div class="cam-cap"><b></b><span class="dot"></span></div>';
-      tile.addEventListener('click', () => connect(cam.id));
-      camGrid.appendChild(tile);
-      camTiles.set(cam.id, tile);
-    }
-    tile.classList.toggle('active', cam.id === activeCameraId);
-    tile.querySelector('b').textContent = cam.name;
-    const dot = tile.querySelector('.dot');
-    dot.className = 'dot ' + (cam.status || '');
-    dot.textContent = CAM_STATUS[cam.status] || cam.status || '';
-  }
-  placeholder.style.display = visible.length || frameImg.style.display !== 'none' ? 'none' : '';
-}
-
-function renderSourceList() {
-  const el = document.getElementById('srcList');
-  if (!cameraSnapshot.length) {
-    el.innerHTML = '<span class="empty">Chưa thêm camera</span>';
-    return;
-  }
-  el.innerHTML = cameraSnapshot.map(cam => {
-    const err = cam.error ? ` · ${esc(cam.error)}` : '';
-    return `<div class="src-row">` +
-      `<div class="info"><div class="name">${esc(cam.name)}</div>` +
-      `<div class="sub"><span class="dot ${esc(cam.status)}">${esc(CAM_STATUS[cam.status] || cam.status)}</span>` +
-      ` · ${esc(cam.label || '')}${err}</div></div>` +
-      `<button type="button" data-act="watch" data-id="${esc(cam.id)}">Theo dõi</button>` +
-      `<button type="button" data-act="retry" data-id="${esc(cam.id)}">Thử lại</button>` +
-      `<button type="button" class="danger" data-act="del" data-id="${esc(cam.id)}">Xóa</button>` +
-    `</div>`;
-  }).join('');
-}
-
-let sourceListSig = '';
-function applyPreviewCameras(cameras) {
-  cameraSnapshot = cameras || [];
-  for (const cam of cameraSnapshot) camEpochs[cam.id] = cam.epoch;
-  syncCameraLayout();
-  const sig = cameraSnapshot.map(c => [c.id, c.epoch, c.status, c.error, c.name, c.label].join('\u0001')).join('\n');
-  if (sig !== sourceListSig) {
-    sourceListSig = sig;
-    renderSourceList();
-  }
-}
-
-function showPreviewFrame(id, blob) {
-  const tile = camTiles.get(id);
-  if (!tile) return;
-  const url = URL.createObjectURL(blob);
-  const img = tile.querySelector('img');
-  img.onload = img.onerror = () => { if (tile._url) URL.revokeObjectURL(tile._url); tile._url = url; };
-  img.src = url;
-}
-
-async function addCamera(body) {
-  const res = await fetch('/api/sources', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || res.status);
-  log('Đã thêm ' + data.name + '. Mật khẩu không hiện lại trên trang.');
-}
-
-document.getElementById('srcForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try {
-    await addCamera({
-      name: document.getElementById('srcName').value.trim(),
-      host: document.getElementById('srcHost').value.trim(),
-      port: document.getElementById('srcPort').value.trim(),
-      username: document.getElementById('srcUser').value,
-      password: document.getElementById('srcPass').value,
-      path: document.getElementById('srcPath').value.trim(),
     });
-    document.getElementById('srcPass').value = '';
-    document.getElementById('srcPath').value = '';
-  } catch (err) {
-    log('Không thêm được camera: ' + err.message);
-  }
-});
 
-document.getElementById('srcLinkForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  try {
-    await addCamera({
-      name: document.getElementById('srcName').value.trim(),
-      source: document.getElementById('srcUrl').value.trim(),
+    window.deleteClass = async (id) => {
+      if (!confirm('Xóa lớp ' + id + '?')) return;
+      await fetch('/api/admin/classes/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (selectedClass === id) selectedClass = '';
+      loadAdminData();
+    };
+
+    async function loadStudents(classId) {
+      $('currentClassTitle').textContent = '👥 Sinh viên lớp ' + classId;
+      const res = await fetch('/api/admin/students?class_id=' + encodeURIComponent(classId));
+      const data = await res.json();
+      const rows = data.students || [];
+      $('studentTableBody').innerHTML = rows.map(s => `
+        <tr>
+          <td><img class="avatar" src="/api/admin/students/${encodeURIComponent(s.id)}/photo" onerror="this.style.visibility='hidden'" /></td>
+          <td><strong>${s.code || s.id}</strong></td>
+          <td>${s.name}</td>
+          <td>${s.photo_count ?? 0}</td>
+          <td>
+            <button class="btn btn-danger btn-sm" onclick="deleteStudent('${s.id}')">Xóa</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" style="color:var(--text-muted);">Chưa có sinh viên nào.</td></tr>';
+    }
+
+    $('addStudentForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selectedClass) return toast('Vui lòng chọn lớp trước');
+      const form = new FormData();
+      form.append('class_id', selectedClass);
+      form.append('code', $('stuCode').value.trim());
+      form.append('name', $('stuName').value.trim());
+      for (const f of $('stuPhotos').files) form.append('photos', f);
+      const res = await fetch('/api/admin/students', { method: 'POST', body: form });
+      if (res.ok) {
+        $('stuCode').value = '';
+        $('stuName').value = '';
+        $('stuPhotos').value = '';
+        toast('Đã thêm sinh viên');
+        loadAdminData();
+      } else {
+        toast('Lỗi thêm sinh viên');
+      }
     });
-    document.getElementById('srcUrl').value = '';
-  } catch (err) {
-    log('Không thêm được camera: ' + err.message);
-  }
-});
 
-document.getElementById('srcList').addEventListener('click', async (e) => {
-  const btn = e.target.closest('button[data-act]');
-  if (!btn) return;
-  const id = btn.dataset.id;
-  if (btn.dataset.act === 'watch') { connect(id); return; }
-  const path = btn.dataset.act === 'del' ? '/api/sources/' + id : '/api/sources/' + id + '/retry';
-  const method = btn.dataset.act === 'del' ? 'DELETE' : 'POST';
-  try {
-    const res = await fetch(path, { method });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || res.status);
-    if (btn.dataset.act === 'del') log('Đã xóa camera.');
-  } catch (err) {
-    log('Không thực hiện được: ' + err.message);
-  }
-});
+    window.deleteStudent = async (id) => {
+      if (!confirm('Xóa sinh viên này?')) return;
+      await fetch('/api/admin/students/' + encodeURIComponent(id), { method: 'DELETE' });
+      loadAdminData();
+    };
 
-function connectPreviews() {
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const preview = new WebSocket(proto + '//' + location.host + '/ws/previews');
-  preview.binaryType = 'arraybuffer';
-  preview.onmessage = (event) => {
-    if (typeof event.data === 'string') {
-      const data = JSON.parse(event.data);
-      if (data.type === 'previews') applyPreviewCameras(data.cameras);
-      return;
+    $('btnImportExcel').addEventListener('click', () => $('importExcelInput').click());
+    $('importExcelInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file || !selectedClass) return;
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch(`/api/admin/classes/${encodeURIComponent(selectedClass)}/students/import`, { method: 'POST', body: form });
+      e.target.value = '';
+      if (res.ok) { toast('Nhập Excel thành công'); loadAdminData(); }
+      else toast('Lỗi nhập Excel');
+    });
+
+    $('btnRebuildGallery').addEventListener('click', async () => {
+      toast('Đang nạp lại dữ liệu khuôn mặt...');
+      const res = await fetch('/api/admin/rebuild-gallery', { method: 'POST' });
+      if (res.ok) toast('Đã nạp lại thành công');
+      else toast('Lỗi nạp lại');
+    });
+
+    // Reports
+    async function loadReports() {
+      const res = await fetch('/api/admin/reports');
+      const data = await res.json();
+      const list = data.reports || [];
+      $('reportsTableBody').innerHTML = list.map(r => `
+        <tr>
+          <td><strong>${r.name}</strong></td>
+          <td>${r.size_kb ? r.size_kb + ' KB' : '-'}</td>
+          <td>${r.mtime || '-'}</td>
+          <td>
+            <a class="btn btn-sm btn-primary" href="/api/admin/reports/${encodeURIComponent(r.name)}" target="_blank">⬇ Tải về</a>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" style="color:var(--text-muted);">Chưa có báo cáo nào.</td></tr>';
     }
-    const bytes = new Uint8Array(event.data);
-    if (bytes[0] !== 80) return;
-    const n = (bytes[1] << 8) | bytes[2];
-    const id = new TextDecoder().decode(bytes.subarray(3, 3 + n));
-    showPreviewFrame(id, new Blob([bytes.subarray(3 + n)], { type: 'image/jpeg' }));
-  };
-  preview.onclose = () => setTimeout(connectPreviews, 2000);
-}
-connectPreviews();
+    $('btnRefreshReports').addEventListener('click', loadReports);
 
-function uploadVideo(file) {
-  if (!file) return;
-  const btn = document.getElementById('btnUpload');
-  const progress = document.getElementById('uploadProgress');
-  const fileInput = document.getElementById('fileInput');
-  btn.disabled = true;
-  progress.value = 0;
-  progress.style.display = 'inline-block';
-  log('Đang tải lên ' + file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB)...');
+    // Settings
+    async function loadSettings() {
+      const behRes = await fetch('/api/behaviors');
+      const behData = await behRes.json();
+      const behaviors = behData.behaviors || behData || {};
+      $('behaviorSettingsList').innerHTML = Object.entries(behaviors).map(([k, v]) => {
+        const enabled = typeof v === 'object' ? !!v.enabled : !!v;
+        const label = (typeof v === 'object' && v.label) ? v.label : k;
+        return `<div class="toggle-row">
+          <span>${label}</span>
+          <input type="checkbox" class="beh-toggle" data-key="${k}" ${enabled ? 'checked' : ''} />
+        </div>`;
+      }).join('');
 
-  const form = new FormData();
-  form.append('file', file);
-  const xhr = new XMLHttpRequest();
-  xhr.open('POST', '/api/upload');
-  xhr.upload.onprogress = (e) => {
-    if (e.lengthComputable) progress.value = Math.round(e.loaded / e.total * 100);
-  };
-  const finish = () => {
-    btn.disabled = false;
-    progress.style.display = 'none';
-    fileInput.value = '';
-  };
-  xhr.onload = () => {
-    finish();
-    let data = {};
-    try { data = JSON.parse(xhr.responseText); } catch (e) {}
-    if (xhr.status !== 200) {
-      log('Tải lên thất bại: ' + (data.detail || xhr.status));
-      return;
+      const arcRes = await fetch('/api/arcface');
+      const arcData = await arcRes.json();
+      $('arcfaceSettingsForm').innerHTML = Object.entries(arcData).map(([k, v]) => {
+        if (typeof v !== 'number') return '';
+        return `<label style="display:flex; justify-content:space-between; align-items:center;">
+          <span>${k}</span>
+          <input type="number" step="0.01" class="arc-input" data-key="${k}" value="${v}" style="width:110px;" />
+        </label>`;
+      }).join('');
     }
-    log('Đã tải lên ' + data.filename + ' (' + data.frames + ' khung, ' + Number(data.fps).toFixed(1) +
-      ' fps) — bản tạm, tự xóa khi dừng phân tích');
-    document.getElementById('videoSource').value = data.path;
-    connect();
-  };
-  xhr.onerror = () => { finish(); log('Tải lên thất bại: lỗi mạng'); };
-  xhr.send(form);
-}
 
-function clearSessionBoard() {
-  lastSummary = null;
-  setText('attPresent', '-');
-  document.getElementById('attPresentBar').style.width = '0%';
-  setText('attAbsent', '-');
-  setText('attFocusOn', '-');
-  setText('attFocusOff', '-');
-  setText('attFocusNA', '-');
-  setText('attAbsentN', '0');
-  document.getElementById('attList').innerHTML = betweenSessions
-    ? '<span class="empty">Đang chờ. Bấm Bắt đầu phiên khi tiết mới bắt đầu.</span>'
-    : '<span class="empty">Chưa nhận diện được học sinh nào</span>';
-  document.getElementById('attAbsentList').innerHTML = '<span class="empty">—</span>';
-  document.getElementById('attNote').textContent = '';
-}
+    $('btnSaveBehaviors').addEventListener('click', async () => {
+      const payload = {};
+      document.querySelectorAll('.beh-toggle').forEach(el => { payload[el.dataset.key] = el.checked; });
+      const res = await fetch('/api/behaviors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      toast(res.ok ? 'Đã lưu cài đặt hành vi' : 'Lỗi lưu cài đặt');
+    });
 
-function cutSession() {
-  if (!ws || ws.readyState !== 1 || betweenSessions) return;
-  document.getElementById('btnCut').disabled = true;
-  log('Đang ngắt phiên, lưu báo cáo lên hệ thống...');
-  ws.send(JSON.stringify({ action: 'cut' }));
-}
+    $('btnSaveArcface').addEventListener('click', async () => {
+      const payload = {};
+      document.querySelectorAll('.arc-input').forEach(el => { payload[el.dataset.key] = parseFloat(el.value); });
+      const res = await fetch('/api/arcface', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      toast(res.ok ? 'Đã lưu ngưỡng ArcFace' : 'Lỗi lưu ngưỡng');
+    });
 
-function startSession() {
-  if (!ws || ws.readyState !== 1 || !betweenSessions) return;
-  document.getElementById('btnStart').disabled = true;
-  log('Đang bắt đầu phiên mới...');
-  ws.send(JSON.stringify({ action: 'start' }));
-}
-
-function disconnect() {
-  if (!ws) return;
-  const old = ws;
-  ws = null;
-  old.close();
-}
-
-function downloadReport() {
-  if (!reportUrl) return;
-  log('Đang xuất Excel hành vi...');
-  const a = document.createElement('a');
-  a.href = reportUrl;
-  a.download = '';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
-function applyFitMode() {
-  panel.classList.toggle('fit-cover', fitMode === 'cover');
-  btnFit.textContent = fitMode === 'cover' ? 'Vừa khung' : 'Lấp đầy';
-}
-function toggleFitMode() {
-  fitMode = fitMode === 'cover' ? 'contain' : 'cover';
-  localStorage.setItem('fitMode', fitMode);
-  applyFitMode();
-}
-function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else panel.requestFullscreen().catch(err => log('Không bật được toàn màn hình: ' + err.message));
-}
-const legendOverlay = document.getElementById('legendOverlay');
-const btnLegend = document.getElementById('btnLegend');
-function toggleLegendOverlay() {
-  const on = legendOverlay.classList.toggle('show');
-  localStorage.setItem('legendOverlay', on ? '1' : '0');
-  btnLegend.textContent = on ? 'Ẩn chú thích' : 'Chú thích';
-}
-if (localStorage.getItem('legendOverlay') === '1') toggleLegendOverlay();
-btnLegend.addEventListener('click', toggleLegendOverlay);
-legendOverlay.addEventListener('dblclick', (e) => e.stopPropagation());
-
-applyFitMode();
-btnFit.addEventListener('click', toggleFitMode);
-btnFull.addEventListener('click', toggleFullscreen);
-panel.addEventListener('dblclick', toggleFullscreen);
-document.addEventListener('fullscreenchange', () => {
-  btnFull.textContent = document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình';
-});
-document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey) return;
-  if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-  const k = e.key.toLowerCase();
-  if (k === 'f') { e.preventDefault(); toggleFullscreen(); }
-  else if (k === 'c') { e.preventDefault(); toggleFitMode(); }
-  else if (k === 'l') { e.preventDefault(); toggleLegendOverlay(); }
-});
-</script>
+    // Init
+    loadClasses();
+    loadSources();
+    connectPreviews();
+  </script>
 </body>
 </html>

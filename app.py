@@ -442,7 +442,7 @@ async def index():
 
 @app.get("/admin")
 async def admin_page():
-    return _read_template("admin.html")
+    return _read_template("index.html")
 
 
 def _roster_error(exc: RosterError) -> HTTPException:
